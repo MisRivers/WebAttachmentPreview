@@ -12,12 +12,13 @@
 
 网页附件弹窗预览是一个运行在 **Tampermonkey（篡改猴）/ ScriptCat（脚本猫）** 环境的用户脚本。它在网页内拦截附件点击并弹窗预览 PDF、Office、WPS、代码、图片、设计素材、CAD 图纸与压缩包，确认后再下载；支持自定义适配域名、格式开关与 JSON 配置导入导出。
 
-[GitHub](https://github.com/MisRivers/WebAttachmentPreview) · [安装脚本](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js) · [问题反馈](https://github.com/MisRivers/WebAttachmentPreview/issues) · [版本记录](#版本记录) · [MIT 许可](LICENSE)
+[GitHub](https://github.com/MisRivers/WebAttachmentPreview) · [安装完整离线版](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js) · [安装轻量 @require 版](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js) · [问题反馈](https://github.com/MisRivers/WebAttachmentPreview/issues) · [版本记录](#版本记录) · [MIT 许可](LICENSE)
 
 [![Version](https://img.shields.io/badge/version-1.0.2-2563eb)](https://github.com/MisRivers/WebAttachmentPreview)
 [![License](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
 [![Platform](https://img.shields.io/badge/Tampermonkey%20%7C%20ScriptCat-userscript-f97316)](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js)
-[![Size](https://img.shields.io/badge/size-6.34%20MB%20%E5%8D%95%E6%96%87%E4%BB%B6-7c3aed)](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js)
+[![Offline Size](https://img.shields.io/badge/offline-6.34%20MB%20%E5%8D%95%E6%96%87%E4%BB%B6-7c3aed)](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js)
+[![Lite Size](https://img.shields.io/badge/%40require%20lite-0.52%20MB-0ea5e9)](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js)
 
 ---
 
@@ -28,7 +29,8 @@
 - **即点即预览，确认后下载**：左键点击附件即可弹窗预览；居中固定（1040 × 720）与全屏两种统一尺寸，右下角常驻下载按钮。
 - **格式覆盖完整**：PDF、Word、Excel、PPT、WPS、旧版 Office、代码/配置、图片、PSD/AI/EPS、DXF/DWG/DWF、ZIP/TAR.GZ/RAR/7Z/BZ2/XZ 等 11 大分类 108 种受控格式。
 - **普通网页不误判**：正文附近存在附件时，普通文章链接、`.html` 页面、多级路由链接与「查看详情」等导航链接保持原生跳转，不会误弹预览。
-- **离线自包含**：全部解析器、渲染器、字体、CMap 与压缩解码器打包进单个约 6.34 MB 的用户脚本，不依赖 CDN、不上传文件、不收集数据。
+- **离线自包含**：完整离线版将全部解析器、渲染器、字体、CMap 与压缩解码器打包进单个约 6.34 MB 的用户脚本，不依赖 CDN、不上传文件、不收集数据。
+- **两种构建可选**：除完整离线单文件版外，另提供**轻量 @require 版**（入口约 0.52 MB，约为 2 MB 代码长度上限的 26%）；PDF 与 Office 大依赖拆分为同版本远程包，通过 jsDelivr `@require` 加载，适合 Greasy Fork 等有 2 MB 代码长度限制的平台。
 - **样式隔离与 CSP 兼容**：预览弹窗和设置面板均在独立 Shadow DOM 中渲染，支持 `style-src 'none'` 的严格 CSP 页面。
 - **可视化设置中心**：在脚本管理器菜单或预览右上角齿轮打开；白/黑名单、一键添加当前泛域名、分类格式开关、预览行为、JSON 导入导出全部可视化配置。
 - **登录态与异常兼容**：同源 Cookie 自动携带；跨域附件通过 `GM_xmlhttpRequest` 携带凭据与 Referer；加密、损坏、空文件、大文件、格式关闭都有明确提示并保留下载。
@@ -36,11 +38,29 @@
 
 ## 安装
 
-### 从 GitHub 安装（推荐）
+### 版本选择
+
+| 版本 | 入口文件 | 入口大小 | 依赖加载方式 | 适用场景 |
+| --- | --- | --- | --- | --- |
+| 完整离线版 | `dist/attachment-preview.user.js` | 约 6.34 MB | 全部依赖内置，不请求 CDN | Tampermonkey / ScriptCat 本地安装、离线或内网环境、GitHub 直装 |
+| 轻量 @require 版 | `dist/attachment-preview.require.user.js` | 约 0.52 MB | `@require` 从 jsDelivr 加载同版本 PDF / Office 依赖包 | Greasy Fork 等限制脚本代码不超过 2,097,152 字符的平台、希望快速导入脚本 |
+
+两个版本功能一致，请**二选一启用**，不要同时开启。
+
+### 从 GitHub 安装完整离线版（推荐）
 
 1. 安装 **Tampermonkey（篡改猴）** 或 **ScriptCat（脚本猫）** 浏览器扩展。
 2. 打开 [attachment-preview.user.js](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js)，脚本管理器会自动进入安装页。
 3. 点击确认安装即可。脚本头 `@downloadURL` 与 `@updateURL` 指向本仓库 `main` 分支构建产物，后续可自动检查更新。
+
+### 安装轻量 @require 版（适合 Greasy Fork）
+
+1. 打开 [attachment-preview.require.user.js](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js) 安装或导入 Greasy Fork。入口脚本约 532.8 KB（545,565 字节，约为 Greasy Fork 2,097,152 字符上限的 26%），不会出现“Code过长”导入失败。
+2. 脚本头声明了两条 `@require`（固定到 `v1.0.2` 标签，由 jsDelivr 提供），安装时脚本管理器会自动拉取：
+   - `dist/vendor/attachment-preview-pdf.js`（约 3.26 MB）：pdf.js、worker 与中文 CMap / 标准字体资源
+   - `dist/vendor/attachment-preview-office.js`（约 2.65 MB）：docx-preview、mammoth、SheetJS、JSZip、ppt-codec、@mdgate/ppt、@aiden0z/pptx-renderer 与 ECharts
+3. 代码、PSD、AI、EPS、DXF、DWG、DWF、RAR / 7Z / BZ2 / XZ 等解析器以及设置中心均内置在入口脚本中；PDF / DOCX / XLSX / PPT 等预览由远程依赖包提供。若 jsDelivr 或 GitHub 访问受限，对应预览会提示“远程依赖尚未加载”，可刷新重试或改用完整离线版。
+4. 轻量版同样包含完整的设置中心、域名过滤、格式开关与 JSON 配置导入导出。
 
 ### ScriptCat 首次使用
 
@@ -52,7 +72,13 @@ ScriptCat 首次使用时，需要在扩展详情页开启 **「允许用户脚�
 
 ### 本地安装
 
-克隆或下载本仓库并执行 `npm install && npm run build`，然后在 Tampermonkey / ScriptCat 管理面板中选择「添加新脚本」或「导入脚本」，导入 `dist/attachment-preview.user.js` 并保存。
+克隆或下载本仓库并执行 `npm install && npm run build`，构建会生成：
+
+- `dist/attachment-preview.user.js`（完整离线单文件版）
+- `dist/attachment-preview.require.user.js`（轻量 @require 入口）
+- `dist/vendor/attachment-preview-pdf.js` 与 `dist/vendor/attachment-preview-office.js`（轻量版远程依赖包）
+
+在 Tampermonkey / ScriptCat 管理面板中选择「添加新脚本」或「导入脚本」，导入所需版本的入口脚本并保存。轻量版本地测试时请保持 `dist/vendor/` 与入口脚本放在同一仓库目录结构下；正式发布通过 jsDelivr `@require` 加载同标签的远程依赖。
 
 ## 快速开始
 
@@ -414,7 +440,7 @@ PSD 仅支持 8 位 Raw / RLE 合并图；AI 仅支持含 PDF 兼容数据的文
 
 ```bash
 npm install          # 安装依赖
-npm run build        # 构建 dist/attachment-preview.user.js
+npm run build        # 构建完整离线版、轻量 @require 版与 dist/vendor 依赖包
 npm run test:unit    # 运行 Node 单元测试
 npm run test:e2e     # 运行 Edge 浏览器端到端测试（需本机安装 Edge）
 npm run test:site    # 启动本地手动测试站点（含 11 分类 108 格式测试台）
@@ -422,9 +448,10 @@ npm test             # 单元测试 + 端到端测试
 npm run fixtures     # 重新生成测试样本（Word / Excel / PPT / PDF / 新格式样本）
 ```
 
-- 构建脚本：`scripts/build.mjs`，使用 esbuild 打包为单文件 IIFE，CSS 以文本方式内联（loader `.css: 'text'`），元数据 banner 写入产物头部，版本号取自 `package.json`（当前 `1.0.2`），`__APP_VERSION__` 通过 `define` 注入设置面板。
-- PDF 资源：构建时读取 `node_modules/pdfjs-dist/cmaps` 与 `standard_fonts`，gzip 后 base64 写入虚拟模块 `virtual:pdf-assets`，缓存到 `.cache/pdf-assets-module.js`。
-- 测试：`playwright-core` 驱动本机 Edge（路径 `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`），通过 `page.addInitScript` 注入构建后的用户脚本，并用 `tests/harness.html` 与 `tests/fixtures` 中的真实 / 合成样本验证；当前包含 42 项单元测试与 40 项浏览器端到端测试，覆盖打包元数据、PDF、Office / WPS / 旧格式、登录态、CSP、移动端、设置面板、误判回归、代码 / PSD / AI / EPS / DWG / DXF / RAR / 7Z / BZ2 / XZ / DWF 及 11 分类 108 格式矩阵全部样本预览。
+- 构建脚本：`scripts/build.mjs`，使用 esbuild 打包为 IIFE，CSS 以文本方式内联（loader `.css: 'text'`），元数据 banner 写入产物头部，版本号取自 `package.json`（当前 `1.0.2`），`__APP_VERSION__` 通过 `define` 注入设置面板。每次 `npm run build` 会依次构建完整离线版、PDF 依赖包、Office 依赖包与轻量 @require 入口，并校验轻量入口长度低于 Greasy Fork 的 2,097,152 字节上限、未意外打入大依赖。
+- 轻量版实现：`src/require/pdf-vendor.js` 与 `src/require/office-vendor.js` 将依赖挂到共享全局 `__WEB_ATTACHMENT_PREVIEW_DEPS__`；`src/require/shims/` 中的虚模块在轻量入口里替代 `pdfjs-dist`、`docx-preview`、`mammoth`、`xlsx`、`ppt-codec`、`@mdgate/ppt`、`@aiden0z/pptx-renderer` 与 `virtual:pdf-assets`，运行时可延迟读取远程依赖并在缺失时给出明确错误提示。
+- PDF 资源：构建时读取 `node_modules/pdfjs-dist/cmaps` 与 `standard_fonts`，gzip 后 base64 写入虚拟模块 `virtual:pdf-assets`，缓存到 `.cache/pdf-assets-module.js`；完整版内嵌进主脚本，轻量版内嵌进 PDF 依赖包。
+- 测试：`playwright-core` 驱动本机 Edge（路径 `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`），通过 `page.addInitScript` 注入构建后的用户脚本，并用 `tests/harness.html` 与 `tests/fixtures` 中的真实 / 合成样本验证；当前包含 42 项单元测试与 43 项浏览器端到端测试，覆盖打包元数据与轻量 @require 长度/依赖校验、轻量版依赖分包渲染与依赖缺失降级、PDF、Office / WPS / 旧格式、登录态、CSP、移动端、设置面板、误判回归、代码 / PSD / AI / EPS / DWG / DXF / RAR / 7Z / BZ2 / XZ / DWF 及 11 分类 108 格式矩阵全部样本预览。
 - 手动测试：运行 `npm run test:site` 后打开终端输出的 `http://127.0.0.1:<port>/page.html`；页面顶部「格式测试台」列出 11 大分类 108 种受控格式，支持按分类、关键字筛选与“仅显示未点击”，点击任一格式链接即可预览 `/download/format/<ext>` 提供的对应样本，并记录点击进度（保存在浏览器本地）。
 
 ### 目录结构
@@ -450,7 +477,12 @@ src/
     dwg.js                    DWG 内嵌预览缩略图提取器
     text.js                   文本解码（UTF-16 / UTF-8 / GB18030）与大小格式化
     pdf-assets.js             内嵌 PDF CMap / 标准字体读取
+    pptx-engine.js            @aiden0z/pptx-renderer 懒加载封装
     download.js               Blob 下载与文件名保存
+  require/
+    pdf-vendor.js             @require PDF 依赖包入口（pdf.js / worker / CMap / 字体）
+    office-vendor.js          @require Office 依赖包入口（docx-preview / mammoth / xlsx / PPT 引擎）
+    shims/                    轻量版依赖代理与全局共享 store.js
   renderers/
     index.js                  渲染器注册与分发
     pdf.js                    pdf.js 查看器
@@ -489,7 +521,11 @@ tests/
   fixtures/                   测试样本（DOCX / XLSX / PPTX / PDF / 图片 / PSD / AI / DXF / 压缩包 / 代码等）
   make-fixtures.mjs / make-extra-pdfs.mjs / make-new-fixtures.mjs
 dist/
-  attachment-preview.user.js  构建产物（单文件用户脚本）
+  attachment-preview.user.js          完整离线版（单文件约 6.34 MB）
+  attachment-preview.require.user.js  轻量 @require 版入口（约 0.52 MB）
+  vendor/
+    attachment-preview-pdf.js         PDF 远程依赖包（约 3.26 MB）
+    attachment-preview-office.js      Office 远程依赖包（约 2.65 MB）
 ```
 
 ## 第三方组件与许可
@@ -517,6 +553,7 @@ dist/
   - 新增总开关、默认弹窗尺寸、PDF 默认视图、点击遮罩关闭、大文件预览上限；新增 `GM_getValue` / `GM_setValue` / `GM_registerMenuCommand` 权限与跨网站配置持久化。
   - 格式体系扩展为 11 大分类 108 种：新增代码 / 配置语法高亮、PSD / PSB、PDF 兼容 AI、EPS 矢量子集渲染、DXF 二维查看器、DWG 内嵌预览图、DWF / DWFx 图纸包目录、ZIP / TAR / GZ / TAR.GZ / TGZ / RAR4 / RAR5 / 7Z 目录索引、BZ2 / XZ 在线解压与 TAR.BZ2 / TAR.XZ 目录预览。
   - 修复正文附近存在附件时普通文章 / 导航链接被误判为附件的问题，增加网页 URL、弱扩展名、品牌名 / 域名同名保护。
+  - 新增轻量 `@require` 版入口脚本 `dist/attachment-preview.require.user.js`（约 0.52 MB，满足 Greasy Fork 2,097,152 字符代码长度限制）：将 pdf.js / PDF 资源与 Office 大依赖拆分为 `dist/vendor/attachment-preview-pdf.js`（约 3.26 MB）和 `attachment-preview-office.js`（约 2.65 MB），通过 jsDelivr `@require` 按 `v1.0.2` 标签加载；完整离线单文件版继续提供。
 - **1.0.1**
   - 修复 ScriptCat 沙箱下 JSZip 因 `setImmediate` 不回调导致非 Excel / PDF 预览卡住的问题。
   - 使用 `@aiden0z/pptx-renderer` 高保真渲染 PPTX；DOCX 改用 `docx-preview` 真实分页。

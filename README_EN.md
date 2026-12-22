@@ -12,12 +12,13 @@
 
 Web Attachment Preview is a userscript for **Tampermonkey / ScriptCat**. It intercepts attachment clicks on any web page and opens an in-page preview for PDFs, Office/WPS documents, source code, images, design assets, CAD drawings and archives before you decide to download. It supports custom domain rules, per-format toggles and JSON configuration import/export.
 
-[GitHub](https://github.com/MisRivers/WebAttachmentPreview) · [Install Script](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js) · [Issues](https://github.com/MisRivers/WebAttachmentPreview/issues) · [Changelog](#changelog) · [MIT License](LICENSE)
+[GitHub](https://github.com/MisRivers/WebAttachmentPreview) · [Install Offline Version](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js) · [Install Lite @require Version](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js) · [Issues](https://github.com/MisRivers/WebAttachmentPreview/issues) · [Changelog](#changelog) · [MIT License](LICENSE)
 
 [![Version](https://img.shields.io/badge/version-1.0.2-2563eb)](https://github.com/MisRivers/WebAttachmentPreview)
 [![License](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
 [![Platform](https://img.shields.io/badge/Tampermonkey%20%7C%20ScriptCat-userscript-f97316)](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js)
-[![Size](https://img.shields.io/badge/size-6.34%20MB%20single%20file-7c3aed)](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js)
+[![Offline Size](https://img.shields.io/badge/offline-6.34%20MB%20single%20file-7c3aed)](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js)
+[![Lite Size](https://img.shields.io/badge/%40require%20lite-0.52%20MB-0ea5e9)](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js)
 
 ---
 
@@ -28,7 +29,8 @@ Many government portals, enterprise document centers and content platforms only 
 - **Preview first, download after confirming**: left-click an attachment to open a preview; choose between a centered fixed window (1040 × 720) and a fullscreen window, with a persistent download button at the bottom-right.
 - **Broad format coverage**: PDF, Word, Excel, PowerPoint, WPS, legacy Office, source code/config, images, PSD/AI/EPS, DXF/DWG/DWF, ZIP/TAR.GZ/RAR/7Z/BZ2/XZ and more — 108 controlled formats across 11 categories.
 - **No false positives on normal navigation**: article links, `.html` pages, multi-level routes and "View details" links stay native even when attachment filenames appear nearby.
-- **Offline and self-contained**: every parser, renderer, font, CMap and archive decoder is bundled into a single ~6.34 MB userscript — no CDN, no file uploads, no data collection.
+- **Offline and self-contained**: the full offline version bundles every parser, renderer, font, CMap and archive decoder into a single ~6.34 MB userscript — no CDN, no file uploads, no data collection.
+- **Two builds available**: besides the full offline single-file script, a **lite `@require` version** is provided (entry script ~0.52 MB, about 26% of the 2 MB code-length limit). Heavy PDF and Office dependencies are split into version-pinned remote chunks loaded from jsDelivr via `@require`, making it suitable for Greasy Fork and other platforms with a 2,097,152-character script limit.
 - **Style isolation and CSP support**: both the preview modal and settings panel live in isolated Shadow DOM roots and work on pages with `style-src 'none'`.
 - **Visual settings center**: opened from the script manager menu or the gear button in the preview header; manage allow/block lists, one-click current wildcard domain, per-category format toggles, preview behavior and JSON import/export.
 - **Login-aware and fault tolerant**: same-origin cookies are sent automatically; cross-origin attachments use `GM_xmlhttpRequest` with credentials and Referer; encrypted, corrupt, empty, oversized or disabled-format files get clear messages and keep the download action.
@@ -36,11 +38,29 @@ Many government portals, enterprise document centers and content platforms only 
 
 ## Installation
 
-### Install from GitHub (recommended)
+### Choose a Build
+
+| Build | Entry file | Entry size | Dependency loading | Best for |
+| --- | --- | --- | --- | --- |
+| Full offline | `dist/attachment-preview.user.js` | ~6.34 MB | Everything bundled; no CDN requests | Local Tampermonkey / ScriptCat install, offline or intranet use, direct GitHub install |
+| Lite `@require` | `dist/attachment-preview.require.user.js` | ~0.52 MB | `@require` loads version-pinned PDF / Office chunks from jsDelivr | Greasy Fork and platforms limiting script code to 2,097,152 characters; fast import |
+
+Both builds have identical features. Enable **only one** of them.
+
+### Install the Full Offline Build from GitHub (recommended)
 
 1. Install the **Tampermonkey** or **ScriptCat** browser extension.
 2. Open [attachment-preview.user.js](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.user.js); your userscript manager will open the installation page.
 3. Confirm the installation. The script header includes `@downloadURL` and `@updateURL` pointing to the `main` branch build, so updates can be checked automatically.
+
+### Install the Lite `@require` Build (for Greasy Fork)
+
+1. Open [attachment-preview.require.user.js](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js) or import it into Greasy Fork. The entry script is ~532.8 KB (545,565 bytes, about 26% of Greasy Fork's 2,097,152-character limit), avoiding the "code too long" import error.
+2. The metadata declares two `@require` entries pinned to tag `v1.0.2` via jsDelivr; the userscript manager downloads them during installation:
+   - `dist/vendor/attachment-preview-pdf.js` (~3.26 MB): pdf.js, worker and Chinese CMap / standard font assets
+   - `dist/vendor/attachment-preview-office.js` (~2.65 MB): docx-preview, mammoth, SheetJS, JSZip, ppt-codec, @mdgate/ppt, @aiden0z/pptx-renderer and ECharts
+3. Code, PSD, AI, EPS, DXF, DWG, DWF, RAR / 7Z / BZ2 / XZ parsers and the settings center are built into the entry script; PDF / DOCX / XLSX / PPT previews use the remote chunks. If jsDelivr or GitHub is unreachable, those previews show a "remote dependency not loaded" message; retry after refreshing or switch to the full offline build.
+4. The lite build includes the full settings center, domain filters, per-format toggles and JSON configuration import/export.
 
 ### First-time ScriptCat setup
 
@@ -52,7 +72,13 @@ Search for **「网页附件弹窗预览」** in the ScriptCat Store and install
 
 ### Local installation
 
-Clone or download this repository, run `npm install && npm run build`, then add or import `dist/attachment-preview.user.js` from the Tampermonkey / ScriptCat dashboard.
+Clone or download this repository and run `npm install && npm run build`. The build produces:
+
+- `dist/attachment-preview.user.js` (full offline single-file build)
+- `dist/attachment-preview.require.user.js` (lite `@require` entry)
+- `dist/vendor/attachment-preview-pdf.js` and `dist/vendor/attachment-preview-office.js` (remote dependency chunks for the lite build)
+
+Add or import the desired entry script from the Tampermonkey / ScriptCat dashboard. For local lite-build testing, keep `dist/vendor/` in the same repository layout; published lite builds load the matching tag from jsDelivr via `@require`.
 
 ## Quick Start
 
@@ -414,7 +440,7 @@ Stored in userscript manager storage via `GM_getValue` / `GM_setValue` (key `att
 
 ```bash
 npm install          # install dependencies
-npm run build        # build dist/attachment-preview.user.js
+npm run build        # build full offline, lite @require entry and dist/vendor chunks
 npm run test:unit    # run Node unit tests
 npm run test:e2e     # run Edge browser end-to-end tests (local Edge required)
 npm run test:site    # start the local manual test site (11 categories / 108 format matrix)
@@ -422,9 +448,10 @@ npm test             # unit tests + end-to-end tests
 npm run fixtures     # regenerate test fixtures (Word / Excel / PPT / PDF / new formats)
 ```
 
-- Build script: `scripts/build.mjs`, uses esbuild to produce a single-file IIFE, inlines CSS as text (`.css: 'text'` loader), writes the metadata banner to the output header, reads the version from `package.json` (currently `1.0.2`), and injects `__APP_VERSION__` into the settings panel via `define`.
-- PDF assets: reads `node_modules/pdfjs-dist/cmaps` and `standard_fonts` at build time, gzips and base64-encodes them into the virtual module `virtual:pdf-assets`, cached at `.cache/pdf-assets-module.js`.
-- Tests: `playwright-core` drives local Edge (`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`), injects the built userscript with `page.addInitScript`, and verifies against `tests/harness.html` and real/synthetic samples in `tests/fixtures`. Currently 42 unit tests and 40 browser end-to-end tests cover packaging metadata, PDF, Office / WPS / legacy formats, login sessions, CSP, mobile viewport, settings panel, false-positive regressions, code / PSD / AI / EPS / DWG / DXF / RAR / 7Z / BZ2 / XZ / DWF and previews for every sample in the 11-category / 108-format matrix.
+- Build script: `scripts/build.mjs`, uses esbuild to produce IIFE outputs, inlines CSS as text (`.css: 'text'` loader), writes the metadata banner to the output header, reads the version from `package.json` (currently `1.0.2`), and injects `__APP_VERSION__` into the settings panel via `define`. Each `npm run build` builds the full offline script, PDF vendor chunk, Office vendor chunk and lite `@require` entry, then asserts the lite entry stays below Greasy Fork's 2,097,152-byte limit and contains no accidentally bundled heavy dependencies.
+- Lite build implementation: `src/require/pdf-vendor.js` and `src/require/office-vendor.js` publish dependencies onto a shared `__WEB_ATTACHMENT_PREVIEW_DEPS__` global; virtual modules under `src/require/shims/` replace `pdfjs-dist`, `docx-preview`, `mammoth`, `xlsx`, `ppt-codec`, `@mdgate/ppt`, `@aiden0z/pptx-renderer` and `virtual:pdf-assets` inside the lite entry, lazily reading the remote dependencies and returning a clear error if they are missing.
+- PDF assets: reads `node_modules/pdfjs-dist/cmaps` and `standard_fonts` at build time, gzips and base64-encodes them into the virtual module `virtual:pdf-assets`, cached at `.cache/pdf-assets-module.js`; embedded into the full script or the PDF vendor chunk depending on the build.
+- Tests: `playwright-core` drives local Edge (`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`), injects the built userscript with `page.addInitScript`, and verifies against `tests/harness.html` and real/synthetic samples in `tests/fixtures`. Currently 42 unit tests and 43 browser end-to-end tests cover packaging metadata plus lite-build size/vendor checks, lite-build vendor rendering and missing-dependency fallback, PDF, Office / WPS / legacy formats, login sessions, CSP, mobile viewport, settings panel, false-positive regressions, code / PSD / AI / EPS / DWG / DXF / RAR / 7Z / BZ2 / XZ / DWF and previews for every sample in the 11-category / 108-format matrix.
 - Manual testing: run `npm run test:site` and open the printed `http://127.0.0.1:<port>/page.html`. The **Format Test Bench** at the top lists all 108 controlled formats across 11 categories with category/keyword filters, an "only untested" toggle and click-progress tracking; each format link previews the matching sample from `/download/format/<ext>` (progress is stored locally in the browser).
 
 ### Project Structure
@@ -450,7 +477,12 @@ src/
     dwg.js                    DWG embedded preview thumbnail extractor
     text.js                   Text decoding (UTF-16 / UTF-8 / GB18030) and size formatting
     pdf-assets.js             Embedded PDF CMap / standard font reader
+    pptx-engine.js            Lazy loader for @aiden0z/pptx-renderer
     download.js               Blob download and filename handling
+  require/
+    pdf-vendor.js             @require PDF chunk entry (pdf.js / worker / CMap / fonts)
+    office-vendor.js          @require Office chunk entry (docx-preview / mammoth / xlsx / PPT engines)
+    shims/                    Lite-build dependency proxies and shared global store.js
   renderers/
     index.js                  Renderer registry and dispatch
     pdf.js                    pdf.js viewer
@@ -489,7 +521,11 @@ tests/
   fixtures/                   Test fixtures (DOCX / XLSX / PPTX / PDF / images / PSD / AI / DXF / archives / code, etc.)
   make-fixtures.mjs / make-extra-pdfs.mjs / make-new-fixtures.mjs
 dist/
-  attachment-preview.user.js  Build output (single-file userscript)
+  attachment-preview.user.js          Full offline build (single file, ~6.34 MB)
+  attachment-preview.require.user.js  Lite @require entry (~0.52 MB)
+  vendor/
+    attachment-preview-pdf.js         Remote PDF chunk (~3.26 MB)
+    attachment-preview-office.js      Remote Office chunk (~2.65 MB)
 ```
 
 ## Third-Party Components & Licenses
@@ -517,6 +553,7 @@ dist/
   - Added master switch, default window size, PDF default view, close-on-backdrop and large-file preview limit; added `GM_getValue` / `GM_setValue` / `GM_registerMenuCommand` grants and cross-site persistence.
   - Expanded formats to 11 categories / 108 formats: code/config syntax highlighting, PSD/PSB, PDF-compatible AI, EPS vector subset rendering, DXF 2D viewer, DWG embedded preview thumbnails, DWF / DWFx package directory, ZIP/TAR/GZ/TAR.GZ/TGZ/RAR4/RAR5/7Z directory indexes, BZ2/XZ decompression and TAR.BZ2/TAR.XZ directory previews.
   - Fixed false positives on normal article/navigation links when attachment filenames appear nearby, with web-page URL, weak-extension and brand/domain-name guards.
+  - Added a lite `@require` entry script `dist/attachment-preview.require.user.js` (~0.52 MB, below Greasy Fork's 2,097,152-character code limit): pdf.js / PDF assets and heavy Office dependencies are split into `dist/vendor/attachment-preview-pdf.js` (~3.26 MB) and `attachment-preview-office.js` (~2.65 MB), loaded via jsDelivr `@require` pinned to tag `v1.0.2`; the full offline single-file build remains available.
 - **1.0.1**
   - Fixed JSZip-based previews hanging in ScriptCat due to its `setImmediate` implementation via the timer shim.
   - Switched PPTX to high-fidelity `@aiden0z/pptx-renderer` and DOCX to real paged `docx-preview`.

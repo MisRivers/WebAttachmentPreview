@@ -11,6 +11,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const fixturesDir = join(root, 'tests', 'fixtures');
 const harnessPath = join(root, 'tests', 'harness.html');
 const userscriptPath = join(root, 'dist', 'attachment-preview.user.js');
+const requireUserscriptPath = join(root, 'dist', 'attachment-preview.require.user.js');
+const vendorPdfPath = join(root, 'dist', 'vendor', 'attachment-preview-pdf.js');
+const vendorOfficePath = join(root, 'dist', 'vendor', 'attachment-preview-office.js');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const fixture = (name) => readFileSync(join(fixturesDir, name));
 
@@ -63,7 +66,7 @@ const gmMockScript = `
 })();
 `;
 
-async function openPage({ viewport = { width: 1440, height: 900 }, url = `${BASE}/page.html`, deviceScaleFactor = 1, initSettings = null, skipUserscript = false } = {}) {
+async function openPage({ viewport = { width: 1440, height: 900 }, url = `${BASE}/page.html`, deviceScaleFactor = 1, initSettings = null, skipUserscript = false, script = 'full' } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true, deviceScaleFactor });
   await context.addInitScript({ content: gmMockScript });
   const page = await context.newPage();
@@ -87,7 +90,19 @@ async function openPage({ viewport = { width: 1440, height: 900 }, url = `${BASE
       }
     }, initSettings);
   }
-  if (!skipUserscript) await page.addInitScript({ path: userscriptPath });
+  if (!skipUserscript) {
+    if (script === 'require') {
+      // Simulate script-manager @require order: vendor chunks run in the same sandbox before the entry script.
+      const combined = [vendorPdfPath, vendorOfficePath, requireUserscriptPath]
+        .map((file) => readFileSync(file, 'utf8'))
+        .join('\n;\n');
+      await page.addInitScript({ content: combined });
+    } else if (script === 'require-main-only') {
+      await page.addInitScript({ path: requireUserscriptPath });
+    } else {
+      await page.addInitScript({ path: userscriptPath });
+    }
+  }
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForTimeout(450);
   return { context, page, logs, close: () => context.close() };
@@ -424,6 +439,45 @@ await test('metadata is valid for Tampermonkey / ScriptCat and bundle is self-co
   assert.ok(!code.includes('cdn.jsdelivr.net'), 'no runtime CDN dependency expected');
   const bytes = Buffer.byteLength(code);
   assert.ok(bytes > 1_500_000 && bytes < 7_000_000, `unexpected bundle size ${bytes}`);
+});
+
+await test('@require lightweight build fits the Greasy Fork size limit and pins remote vendor chunks', async () => {
+  const code = readFileSync(requireUserscriptPath, 'utf8');
+  assert.ok(code.startsWith('// ==UserScript=='), 'lightweight metadata header missing');
+  const vendorBase = `https://cdn.jsdelivr.net/gh/MisRivers/WebAttachmentPreview@v1.0.2/dist/vendor`;
+  for (const line of [
+    '// @name         网页附件弹窗预览（轻量版）',
+    '// @version      1.0.2',
+    '// @match        *://*/*',
+    '// @run-at       document-idle',
+    '// @require      ' + vendorBase + '/attachment-preview-pdf.js',
+    '// @require      ' + vendorBase + '/attachment-preview-office.js',
+    '// @downloadURL  https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js',
+    '// @updateURL    https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js',
+    '// @grant        GM_xmlhttpRequest',
+    '// @grant        GM_getValue',
+    '// @grant        GM_setValue',
+    '// @grant        GM_registerMenuCommand',
+    '// @connect      *',
+    '// ==/UserScript=='
+  ]) {
+    assert.ok(code.includes(line), `missing lightweight metadata line: ${line}`);
+  }
+  assert.ok(!/^\/\/ @resource/m.test(code), 'no @resource expected');
+  const chars = code.length;
+  const bytes = Buffer.byteLength(code);
+  assert.ok(chars < 2_097_152, `lightweight script chars ${chars} exceed Greasy Fork limit 2097152`);
+  assert.ok(bytes < 2_097_152, `lightweight script bytes ${bytes} exceed Greasy Fork limit`);
+  assert.ok(bytes > 200_000, `unexpectedly tiny lightweight script ${bytes}`);
+
+  const pdfVendor = readFileSync(vendorPdfPath, 'utf8');
+  const officeVendor = readFileSync(vendorOfficePath, 'utf8');
+  assert.ok(!pdfVendor.startsWith('// ==UserScript=='), 'vendor chunk must not contain userscript metadata');
+  assert.ok(!officeVendor.startsWith('// ==UserScript=='), 'vendor chunk must not contain userscript metadata');
+  assert.ok(Buffer.byteLength(pdfVendor) > 2_000_000, 'pdf vendor chunk unexpectedly small');
+  assert.ok(Buffer.byteLength(officeVendor) > 1_500_000, 'office vendor chunk unexpectedly small');
+  assert.ok(pdfVendor.includes('pdfjsWorker') || pdfVendor.includes('WorkerMessageHandler'), 'pdf vendor chunk missing pdf.js');
+  assert.ok(officeVendor.includes('PptxViewer') || officeVendor.includes('pptx'), 'office vendor chunk missing PPTX renderer');
 });
 
 // ---------------------------------------------------------------------------
@@ -3309,6 +3363,84 @@ await test('harness format matrix lists all 108 formats with filters, progress t
   assert.equal(filtered.visible, 108);
   assert.equal(filtered.marked, 0);
   assert.equal(filtered.stored, 0);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------------------
+console.log('\n[18] @require lightweight userscript build');
+
+await test('@require build loads remote-style vendor chunks and renders PDF, DOCX, XLSX, PPTX and main-bundled formats', async () => {
+  const ctx = await openPage({ script: 'require' });
+  const { page } = ctx;
+
+  const commands = await page.evaluate(() => (window.__gmMenuCommands || []).map((item) => item.name));
+  assert.ok(commands.some((name) => name.includes('附件预览设置')), 'settings menu command missing in lightweight build');
+
+  // PDF via remote pdf chunk + CMap/font assets
+  let st = await openLink(page, '#pdf-title-noext');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '2025年度工作总结.pdf');
+  await page.waitForTimeout(650);
+  const pdf = await pdfInfo(page);
+  assert.ok(pdf.pageCount >= 1, 'PDF pages missing');
+  assert.ok(pdf.rendered[0], 'PDF page should be rendered with the @require pdf chunk');
+  await closeModal(page);
+
+  // DOCX via docx-preview / mammoth chunk
+  st = await openLink(page, '#docx-endpoint');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '项目计划书.docx');
+  assert.equal(st.hasDocx, true);
+  await closeModal(page);
+
+  // XLSX via SheetJS chunk
+  st = await openLink(page, '#xlsx-row-download');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '2026年度预算明细.xlsx');
+  assert.equal(st.hasSheet, true);
+  await closeModal(page);
+
+  // PPTX via lazily initialized @aiden0z/pptx-renderer + ECharts chunk
+  st = await openLink(page, '#pptx-sample', 30000);
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '2026 年度产品规划.pptx');
+  assert.equal(st.hasPptx, true);
+  await waitCounter(page, '1 / 4');
+  await closeModal(page);
+
+  // Main-bundled legacy DOC renderer still works.
+  st = await openLink(page, '#doc-legacy');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '旧版 Word 示例文档.doc');
+  const legacyHasText = await shadowEval(page, "return (sr.querySelector('.ap-legacy-doc')?.innerText || '').includes('Inline formatting');");
+  assert.equal(legacyHasText, true);
+  await closeModal(page);
+
+  // Settings panel works in the lightweight build as well.
+  await openSettings(page);
+  const settingsState = await getSettingsState(page);
+  assert.equal(settingsState.tab, 'general');
+  assert.ok(settingsState.panelsVisible.includes('general'), 'general settings panel should be visible');
+  await closeSettings(page);
+  await ctx.close();
+});
+
+await test('@require build degrades gracefully when remote dependencies are unavailable', async () => {
+  const ctx = await openPage({ script: 'require-main-only' });
+  const { page } = ctx;
+
+  // Main-bundled formats still work without vendor chunks.
+  let st = await openLink(page, '#design-eps');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '矢量图.eps');
+  await closeModal(page);
+
+  // PDF preview reports a clear missing-@require message instead of crashing the script.
+  st = await openLink(page, '#pdf-title-noext');
+  assert.equal(st.state, 'error');
+  const message = `${st.errorTitle} ${st.errorMessage}`;
+  assert.ok(message.includes('远程依赖') || message.includes('@require'), `unexpected missing-dependency message: ${message}`);
+  await closeModal(page);
   await ctx.close();
 });
 

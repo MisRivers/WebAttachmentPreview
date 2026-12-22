@@ -5,14 +5,13 @@
 
 import { h } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
+import { loadPptxEngine } from '../core/pptx-engine.js';
 
 // Load the large renderer (and ECharts) lazily on first PPTX preview so the
 // userscript starts fast and its module initialization never runs before
 // <html> exists (e.g. when injected at document-start by some managers).
-let pptxLibPromise = null;
 function loadPptxLib() {
-  if (!pptxLibPromise) pptxLibPromise = import('@aiden0z/pptx-renderer');
-  return pptxLibPromise;
+  return loadPptxEngine();
 }
 
 function describePptxError(error) {
