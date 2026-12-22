@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>企业文档中心 · 附件管理</title>
+<style>
+  :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --blue:#2563eb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); background: #f1f5f9; line-height: 1.6; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 0 32px; height: 64px; background: #fff; border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 700; font-size: 17px; letter-spacing: .5px; }
+  .brand span { color: var(--blue); }
+  nav { display: flex; gap: 22px; font-size: 13px; color: var(--muted); }
+  main { max-width: 1080px; margin: 28px auto 80px; padding: 0 24px; display: grid; gap: 20px; }
+  .hero { padding: 28px 32px; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #0f172a, #1e40af); }
+  .hero h1 { margin: 0 0 6px; font-size: 24px; }
+  .hero p { margin: 0; color: #cbd5e1; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; box-shadow: 0 8px 24px -18px rgba(15,23,42,.3); }
+  .card h2 { margin: 0 0 12px; font-size: 15px; }
+  .file-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .file-list li { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; font-size: 14px; }
+  .file-list li:hover { background: #f8fafc; }
+  .file-list a { color: #1d4ed8; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .file-list a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .ico { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 24px; border-radius: 5px; color: #fff; font-size: 10px; font-weight: 700; background: #64748b; }
+  .ico.pdf { background: #dc2626; } .ico.doc { background: #2563eb; } .ico.xls { background: #16a34a; } .ico.ppt { background: #ea580c; }
+  .size { color: #94a3b8; font-size: 12px; }
+  .hint { color: #94a3b8; font-size: 12px; }
+  table.host-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.host-table th, table.host-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #eef2f6; }
+  table.host-table th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  table.host-table a { color: #1d4ed8; font-weight: 600; text-decoration: none; }
+  .inline-zone { display: flex; flex-wrap: wrap; gap: 16px 22px; align-items: center; font-size: 13.5px; color: #475569; }
+  .file-item { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+  .file-item .fname { font-weight: 600; color: #1e293b; }
+  .file-item .fsize { color: #94a3b8; font-size: 12px; }
+  .file-item a { color: #1d4ed8; text-decoration: none; font-weight: 600; }
+  .plain-zone { display: grid; gap: 10px; font-size: 13.5px; color: #475569; }
+  .plain-zone a { color: #1d4ed8; font-weight: 600; }
+  .plain-zone p { margin: 0; }
+  #dynamic-slot a { color: #1d4ed8; font-weight: 600; }
+  .thumb { width: 90px; height: 54px; object-fit: cover; border-radius: 6px; display: block; }
+  .spacer { height: 60vh; }
+  footer { text-align: center; color: #94a3b8; font-size: 12px; padding: 10px 0 30px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">企业<span>文档中心</span></div>
+  <nav><span>首页</span><span>附件管理</span><span>知识库</span><span>归档</span></nav>
+</header>
+<main>
+  <div class="hero">
+    <h1>附件管理</h1>
+    <p>点击任意附件链接，先弹窗预览内容，确认无误后再下载到本地。</p>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>最近附件</h2>
+      <ul class="file-list">
+        <li><a id="pdf-title-noext" href="/files/abc123.pdf"><span class="ico pdf">PDF</span><span class="name">2025年度工作总结</span><span class="size">486 KB</span></a></li>
+        <li><a id="docx-endpoint" href="/download?id=docx"><span class="ico doc">DOC</span><span class="name">项目计划书.docx</span><span class="size">1.2 MB</span></a></li>
+        <li><a id="xlsx-text-wrapped" href="/download?id=xlsx">附件：季度财务报表.xlsx（2.3 MB）</a></li>
+        <li><a id="pptx-attr-mismatch" href="/files/raw9921.pptx" download="f_2026_final_export.pptx">产品发布方案</a></li>
+        <li><a id="pptx-sample" href="/download?id=pptx">2026 年度产品规划</a></li>
+        <li><a id="pptx-template" href="/download?id=template">季度经营分析报告</a></li>
+        <li><a id="xls-legacy" href="/download?id=xls">历史数据表（2024）.xls</a></li>
+        <li><a id="csv-link" href="/download?id=csv">客户名单.csv</a></li>
+        <li><a id="txt-link" href="/download?id=txt">会议纪要</a></li>
+        <li><a id="json-link" href="/download?id=json">接口样例数据.json</a></li>
+        <li><a id="doc-legacy" href="/download?id=doc">旧版 Word 示例文档.doc</a></li>
+        <li><a id="docx-real-form" href="/download?id=realform">附件1.高级职业技术经理人评定申请表.docx</a></li>
+        <li><a id="pptx-gov-real" href="/download?id=govpptx">深圳市科技创新局2026年度在深广东省重点实验室申请书填报说明.pptx</a></li>
+        <li><a id="image-explicit" href="/files/photo.png" download="photo_export.png">现场照片.png</a></li>
+        <li><a id="cross-origin" href="{{CROSS_ORIGIN}}/files/abc123.pdf">跨域访问测试</a></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>其他命名场景</h2>
+      <div class="plain-zone">
+        <p>标题属性命名：<a id="title-filename" href="/download?id=pdf" title="员工手册.pdf">下载</a></p>
+        <p>无障碍标签命名：<a id="aria-filename" href="/download?id=xlsx" aria-label="区域销售明细.xlsx">预览</a></p>
+        <div class="file-item">
+          <span class="fname">年度预算说明</span>
+          <span class="fsize">1.2 MB</span>
+          <a id="plain-context" href="/download?id=docx" download="export_final_v2.docx">下载</a>
+        </div>
+        <div id="dynamic-slot"><span class="hint">动态加载的附件稍后出现…</span></div>
+        <div id="shadow-host"></div>
+        <p>普通链接：<a id="normal-link" href="/about.html">关于系统</a>（不应被拦截）</p>
+        <p>普通图片链接：<a id="image-plain" href="/files/photo.png"><img class="thumb" src="/files/banner.png" alt="普通图片链接"></a>（不应被拦截）</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>表格中的下载链接</h2>
+    <table class="host-table">
+      <thead><tr><th>附件名称</th><th>大小</th><th>上传时间</th><th>操作</th></tr></thead>
+      <tbody>
+        <tr><td>2026年度预算明细.xlsx</td><td>36 KB</td><td>2026-12-18</td><td><a id="xlsx-row-download" href="/download?id=xlsx">下载</a></td></tr>
+        <tr><td>客户成功手册.pdf</td><td>486 KB</td><td>2026-12-16</td><td><a id="pdf-row-download" href="/files/abc123.pdf">下载</a></td></tr>
+        <tr><td>产品演示脚本.pptx</td><td>1.5 MB</td><td>2026-12-12</td><td><a id="pptx-row-download" href="/download?id=pptx">查看</a></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>WPS 与旧版办公格式</h2>
+    <div class="inline-zone">
+      <a id="wps-legacy" href="/download?id=wps">春季露营活动指南.wps</a>
+      <a id="et-legacy" href="/download?id=et">WPS表格示例.et</a>
+      <a id="et-modern" href="/download?id=etx">WPS表格（新版）.et</a>
+      <a id="dps-legacy" href="/download?id=dps">WPS演示示例.dps</a>
+      <a id="dps-modern" href="/download?id=dpsx">WPS演示（新版）.dps</a>
+      <a id="ppt-legacy" href="/download?id=ppt">旧版演示文稿.ppt</a>
+      <a id="ppt-legacy-simple" href="/download?id=ppts">简单旧版演示文稿.ppt</a>
+      <a id="rtf-sample" href="/download?id=rtf">RTF 富文本示例.rtf</a>
+      <a id="pptx-embedded-xlsx" href="/download?id=embedded">含嵌入表格的演示文稿.pptx</a>
+      <a id="doc-gov-guide" href="/download?id=govdoc">2026年度在深广东省重点实验室立项资助项目申请指南.doc</a>
+      <a id="wps-gov-review" href="/download?id=govwps">2026年度在深广东省重点实验室立项资助项目形式审查要点.wps</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>需要登录的附件</h2>
+    <div class="inline-zone">
+      <a id="auth-docx" href="/auth/download?id=docx">需要登录的附件.docx</a>
+      <a id="cross-auth-docx" href="{{CROSS_ORIGIN}}/auth/download?id=docx">跨域需要登录的附件.docx</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>异常场景</h2>
+    <div class="inline-zone">
+      <a id="error-403" href="/err/403">无权限附件.pdf</a>
+      <a id="error-html" href="/err/html">登录过期附件.pdf</a>
+      <a id="error-404" href="/files/missing.pdf">已删除附件.pdf</a>
+      <a id="empty-file" href="/err/empty">空文件.txt</a>
+      <a id="pdf-standard-font" href="/download?id=sf">标准字体测试.pdf</a>
+      <a id="pdf-cmap" href="/download?id=cmap">中文CMap测试.pdf</a>
+      <a id="flaky-pdf" href="/flaky.pdf">不稳定的附件.pdf</a>
+      <a id="bad-pdf" href="/err/bad.pdf">损坏的附件.pdf</a>
+      <a id="encrypted-docx" href="/download?id=enc">加密的附件.docx</a>
+      <a id="slow-pdf" href="/slow.pdf">慢速附件.pdf</a>
+    </div>
+  </section>
+  <div class="spacer"></div>
+  <footer>企业文档中心 · 本地预览测试页面</footer>
+</main>
+<script>
+  window.GM_xmlhttpRequest = function (details) {
+    window.__gmCalls = (window.__gmCalls || 0) + 1;
+    window.__gmHeaders = details.headers || {};
+    window.__gmRequestOptions = { anonymous: details.anonymous, withCredentials: details.withCredentials };
+    let aborted = false;
+    const controller = new AbortController();
+    fetch(details.url, { signal: controller.signal, credentials: 'include' })
+      .then(async (response) => {
+        const buffer = await response.arrayBuffer();
+        const contentType = response.headers.get('content-type') || 'application/octet-stream';
+        const blob = new Blob([buffer], { type: contentType });
+        const headers = [
+          'content-type: ' + contentType,
+          'content-length: ' + buffer.byteLength,
+          'content-disposition: ' + (response.headers.get('content-disposition') || '')
+        ].join(String.fromCharCode(13, 10));
+        if (typeof details.onprogress === 'function') {
+          details.onprogress({ loaded: Math.max(1, Math.floor(buffer.byteLength / 2)), total: buffer.byteLength });
+        }
+        if (typeof details.onload === 'function') {
+          details.onload({
+            status: response.status,
+            statusText: response.statusText,
+            response: blob,
+            responseHeaders: headers,
+            finalUrl: response.url
+          });
+        }
+      })
+      .catch((error) => {
+        if (aborted) return;
+        if (typeof details.onerror === 'function') details.onerror({ error: String(error) });
+      });
+    return {
+      abort() {
+        aborted = true;
+        controller.abort();
+        if (typeof details.onabort === 'function') details.onabort();
+      }
+    };
+  };
+
+  document.getElementById('image-plain').addEventListener('click', (event) => {
+    event.preventDefault();
+    window.__plainImageClicked = true;
+  });
+  document.getElementById('normal-link').addEventListener('click', (event) => {
+    event.preventDefault();
+    window.__normalLinkClicked = true;
+  });
+  {
+    const shadowRoot = document.getElementById('shadow-host').attachShadow({ mode: 'open' });
+    shadowRoot.innerHTML = '<style>a{color:#1d4ed8;font-weight:600;text-decoration:none}</style><a href="/download?id=docx">Shadow附件.docx</a>';
+  }
+  setTimeout(() => {
+    const slot = document.getElementById('dynamic-slot');
+    const link = document.createElement('a');
+    link.id = 'dynamic-link';
+    link.href = '/download?id=pptx';
+    link.textContent = '新产品路线图';
+    slot.textContent = '';
+    slot.appendChild(link);
+  }, 250);
+</script>
+</body>
+</html>

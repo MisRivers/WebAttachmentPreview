@@ -1,0 +1,41 @@
+{
+  "name": "web-attachment-preview",
+  "version": "1.0.1",
+  "private": true,
+  "author": "MisRivers",
+  "license": "MIT",
+  "homepage": "https://github.com/MisRivers/WebAttachmentPreview#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MisRivers/WebAttachmentPreview.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MisRivers/WebAttachmentPreview/issues"
+  },
+  "description": "Tampermonkey / ScriptCat userscript: preview web page attachments (PDF / Word / Excel / PPT / WPS / legacy Office) in a modal before downloading, with high-fidelity layout for DOCX/PPTX and faithful legacy DOC/WPS rendering.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "fixtures": "node tests/make-fixtures.mjs && node tests/make-extra-pdfs.mjs",
+    "test:unit": "node tests/unit-tests.mjs",
+    "test:e2e": "node tests/run-tests.mjs",
+    "test": "node tests/unit-tests.mjs && node tests/run-tests.mjs"
+  },
+  "dependencies": {
+    "@aiden0z/pptx-renderer": "^1.4.0",
+    "@mdgate/ppt": "^0.6.26",
+    "docx-preview": "^0.4.1",
+    "jszip": "3.10.1",
+    "mammoth": "1.13.1",
+    "pdfjs-dist": "3.11.174",
+    "ppt-codec": "^2.2.30",
+    "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "docx": "9.18.0",
+    "esbuild": "0.28.2",
+    "exceljs": "4.4.0",
+    "playwright-core": "1.66.1",
+    "pptxgenjs": "4.0.1"
+  }
+}

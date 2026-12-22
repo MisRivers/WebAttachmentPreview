@@ -1,0 +1,38 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 536 >>
+stream
+0.96 0.97 0.99 rg 0 742 595 100 re f
+0.15 0.32 0.85 rg 40 758 6 62 re f
+BT /F1 26 Tf 0.06 0.09 0.16 rg 62 786 Td (Standard Font Preview Test) Tj ET
+BT /F1 14 Tf 0.35 0.4 0.5 rg 62 762 Td (Non-embedded Helvetica rendered with bundled font data) Tj ET
+BT /F1 18 Tf 0.1 0.15 0.25 rg 56 690 Td (Hello PDF! 0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ) Tj ET
+BT /F1 16 Tf 0.1 0.15 0.25 rg 56 656 Td (The quick brown fox jumps over the lazy dog.) Tj ET
+BT /F1 16 Tf 0.1 0.15 0.25 rg 56 622 Td (abcdefghijklmnopqrstuvwxyz 0123456789 !@#$%^&*()) Tj ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000338 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+925
+%%EOF

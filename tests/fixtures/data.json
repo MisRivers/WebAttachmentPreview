@@ -1,0 +1,14 @@
+{
+  "report": "2026 年度产品规划",
+  "department": "产品与战略发展部",
+  "metrics": {
+    "activeCustomers": 12860,
+    "renewalRate": 0.924,
+    "releases": 18
+  },
+  "milestones": [
+    "工作台 2.0",
+    "客户成功体系",
+    "数据指标统一"
+  ]
+}
