@@ -63,7 +63,7 @@ function safeDecode(value) {
 }
 
 export function extOf(name) {
-  const match = /\.([A-Za-z0-9]{2,5})\s*$/.exec(String(name || '').trim());
+  const match = /\.([A-Za-z0-9]{2,10})\s*$/.exec(String(name || '').trim());
   if (!match) return '';
   const ext = match[1].toLowerCase();
   return FORMATS[ext] ? ext : '';
@@ -72,7 +72,7 @@ export function extOf(name) {
 /** Split a trailing known extension: { base, ext } or null. */
 export function splitKnownExt(name) {
   const value = String(name || '');
-  const match = /^(.*?)(?:\.([A-Za-z0-9]{2,5}))\s*$/.exec(value);
+  const match = /^(.*?)(?:\.([A-Za-z0-9]{2,10}))\s*$/.exec(value);
   if (!match) return null;
   const ext = match[2].toLowerCase();
   if (!FORMATS[ext]) return null;
@@ -240,7 +240,7 @@ function sanitizePart(value) {
 function splitAnyExt(value) {
   const s = String(value || '');
   const index = s.lastIndexOf('.');
-  if (index > 0 && s.length - index <= 6 && /^\.[A-Za-z0-9]+$/.test(s.slice(index))) {
+  if (index > 0 && s.length - index <= 11 && /^\.[A-Za-z0-9]+$/.test(s.slice(index))) {
     return { base: s.slice(0, index), ext: s.slice(index) };
   }
   return { base: s, ext: '' };

@@ -11,6 +11,13 @@ import { renderUnsupportedViewer } from './unsupported.js';
 import { renderLegacyDocViewer } from './legacy-doc.js';
 import { renderLegacyPptViewer } from './legacy-ppt.js';
 import { renderRtfViewer } from './rtf.js';
+import { renderCodeViewer } from './code.js';
+import { renderPsdViewer } from './psd.js';
+import { renderAiViewer } from './ai.js';
+import { renderDxfViewer } from './dxf.js';
+import { renderArchiveViewer } from './archive.js';
+import { renderEpsViewer } from './eps.js';
+import { renderDwgViewer } from './dwg.js';
 
 export async function renderAttachment(context) {
   const { format } = context;
@@ -35,6 +42,20 @@ export async function renderAttachment(context) {
       return renderLegacyPptViewer(context);
     case 'rtf':
       return renderRtfViewer(context);
+    case 'code':
+      return renderCodeViewer(context);
+    case 'psd':
+      return renderPsdViewer(context);
+    case 'ai':
+      return renderAiViewer(context);
+    case 'dxf':
+      return renderDxfViewer(context);
+    case 'archive':
+      return renderArchiveViewer(context);
+    case 'eps':
+      return renderEpsViewer(context);
+    case 'dwg':
+      return renderDwgViewer(context);
     default:
       throw new Error('暂不支持预览此格式，请下载后查看。');
   }

@@ -44,6 +44,66 @@
   .thumb { width: 90px; height: 54px; object-fit: cover; border-radius: 6px; display: block; }
   .spacer { height: 60vh; }
   footer { text-align: center; color: #94a3b8; font-size: 12px; padding: 10px 0 30px; }
+
+  /* ---------- 108-format test matrix ---------- */
+  .matrix-card { padding: 0; overflow: hidden; border-color: #dbe4f0; box-shadow: 0 16px 38px -30px rgba(15,23,42,.5); }
+  .matrix-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 22px 24px 18px; background: linear-gradient(135deg, #eff6ff 0%, #ffffff 55%, #f8fafc 100%); border-bottom: 1px solid var(--line); }
+  .matrix-intro { flex: 1 1 520px; min-width: 0; }
+  .matrix-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .matrix-title-row h2 { margin: 0; font-size: 17px; letter-spacing: .01em; }
+  .matrix-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .matrix-pill.is-soft { background: #ecfdf5; color: #15803d; }
+  .matrix-desc { margin: 8px 0 0; max-width: 720px; color: #475569; font-size: 13px; line-height: 1.75; }
+  .matrix-desc code, .matrix-foot code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; background: #eef2f7; padding: 1px 5px; border-radius: 4px; color: #334155; }
+  .matrix-steps { margin: 8px 0 0; padding-left: 18px; color: #64748b; font-size: 12px; line-height: 1.8; }
+  .matrix-stat { flex: 0 0 auto; min-width: 196px; padding: 12px 14px; border: 1px solid #dbe4f0; border-radius: 12px; background: rgba(255,255,255,.88); box-shadow: 0 6px 16px -14px rgba(15,23,42,.35); }
+  .matrix-progress-text { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 12px; }
+  .matrix-progress-text strong { color: var(--blue); font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .matrix-progress { height: 6px; margin: 8px 0; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+  .matrix-progress-bar { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #3b82f6, #2563eb); transition: width .2s ease; }
+  .matrix-reset { width: 100%; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--muted); font-size: 11.5px; font-weight: 600; cursor: pointer; transition: background .14s ease, color .14s ease, border-color .14s ease; }
+  .matrix-reset:hover { background: #f8fafc; border-color: #cbd5e1; color: var(--ink); }
+  .matrix-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 6; }
+  .matrix-search { flex: 0 1 240px; height: 34px; padding: 0 11px; border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; color: var(--ink); font-size: 12.5px; outline: none; transition: border-color .14s ease, box-shadow .14s ease; }
+  .matrix-search:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+  .matrix-untested { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; cursor: pointer; user-select: none; }
+  .matrix-visible-count { margin-left: auto; color: #94a3b8; font-size: 11.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .matrix-tabs { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 24px 0; background: #fff; }
+  .matrix-tab { height: 27px; padding: 0 9px; border: 1px solid #e2e8f0; border-radius: 999px; background: #f8fafc; color: #64748b; font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .14s ease, border-color .14s ease, color .14s ease; }
+  .matrix-tab:hover { border-color: #bfcee2; color: var(--ink); }
+  .matrix-tab.is-active { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+  .matrix-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; padding: 16px 24px 22px; background: #fbfcfe; }
+  .matrix-group { display: flex; flex-direction: column; gap: 10px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+  .matrix-group[hidden] { display: none !important; }
+  .matrix-group-head { display: flex; align-items: flex-start; gap: 9px; }
+  .matrix-badge { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .02em; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 5px 12px -7px rgba(15,23,42,.4); }
+  .matrix-badge.tone-red { background: linear-gradient(145deg, #f45b5b, #c81e1e); }
+  .matrix-badge.tone-blue { background: linear-gradient(145deg, #4b8df8, #1d4ed8); }
+  .matrix-badge.tone-green { background: linear-gradient(145deg, #2fc46a, #15803d); }
+  .matrix-badge.tone-orange { background: linear-gradient(145deg, #fb923c, #dc4c0b); }
+  .matrix-badge.tone-slate { background: linear-gradient(145deg, #7c8ba1, #3b4a60); }
+  .matrix-badge.tone-violet { background: linear-gradient(145deg, #a78bfa, #6d28d9); }
+  .matrix-group-copy { min-width: 0; flex: 1 1 auto; }
+  .matrix-group-title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .matrix-count { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: 10.5px; font-weight: 700; line-height: 1; }
+  .matrix-group-desc { margin: 2px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
+  .matrix-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fmt-link { display: inline-flex; align-items: center; height: 27px; padding: 0 9px; border: 1px solid #dbe4f0; border-radius: 7px; background: #fff; color: #1e40af; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; font-weight: 600; line-height: 1; text-decoration: none; transition: background .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease; }
+  .fmt-link:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; box-shadow: 0 4px 10px -8px rgba(37,99,235,.5); }
+  .fmt-link.is-tested { background: #ecfdf5; border-color: #a7f3d0; color: #15803d; }
+  .fmt-link.is-tested::after { content: "✓"; margin-left: 5px; font-family: "Segoe UI", sans-serif; font-size: 10px; font-weight: 800; }
+  .fmt-link[hidden] { display: none !important; }
+  .matrix-empty { padding: 36px 20px; text-align: center; color: var(--muted); font-size: 13px; background: #fbfcfe; }
+  .matrix-empty[hidden] { display: none !important; }
+  .matrix-foot { padding: 10px 24px; border-top: 1px solid var(--line); background: #fff; color: #94a3b8; font-size: 11.5px; line-height: 1.7; }
+  @media (max-width: 780px) {
+    .matrix-groups { grid-template-columns: 1fr; }
+    .matrix-toolbar, .matrix-tabs { padding-left: 14px; padding-right: 14px; }
+    .matrix-hero { padding: 18px 16px 14px; }
+    .matrix-groups { padding: 14px; }
+    .matrix-foot { padding: 10px 14px; }
+    .matrix-visible-count { margin-left: 0; width: 100%; }
+  }
 </style>
 </head>
 <body>
@@ -56,6 +116,268 @@
     <h1>附件管理</h1>
     <p>点击任意附件链接，先弹窗预览内容，确认无误后再下载到本地。</p>
   </div>
+
+    <section class="card matrix-card" id="format-matrix" data-format-matrix>
+    <div class="matrix-hero">
+      <div class="matrix-intro">
+        <div class="matrix-title-row">
+          <h2>格式测试台</h2>
+          <span class="matrix-pill">11 大分类 · 108 种受控格式</span>
+          <span class="matrix-pill is-soft">手动快速测试</span>
+        </div>
+        <p class="matrix-desc">点击任一格式链接即可模拟网页附件（请求 <code>/download/format/&lt;ext&gt;</code>，链接文字为“示例.扩展名”）。请先在 Tampermonkey / ScriptCat 中安装并启用「网页附件弹窗预览」；点击后应弹出对应格式的预览窗口或明确说明页。</p>
+        <ol class="matrix-steps">
+          <li>安装并启用 <code>dist/attachment-preview.user.js</code>，扩展菜单应出现「附件预览设置」。</li>
+          <li>点击下方格式链接测试预览；绿色对勾表示本浏览器已点击过该格式。</li>
+          <li>支持按分类、关键字筛选，并勾选“仅显示未点击”逐个覆盖 108 种格式。</li>
+        </ol>
+      </div>
+      <div class="matrix-stat">
+        <div class="matrix-progress-text"><span>本页测试进度</span><span><strong id="matrix-tested-count">0</strong> / <span id="matrix-total-count">108</span></span></div>
+        <div class="matrix-progress"><div class="matrix-progress-bar" id="matrix-progress-bar"></div></div>
+        <button type="button" class="matrix-reset" id="matrix-reset">重置点击进度</button>
+      </div>
+    </div>
+    <div class="matrix-toolbar">
+      <input type="search" class="matrix-search" id="matrix-search" placeholder="筛选格式，如 pdf、python、压缩…" aria-label="筛选格式" autocomplete="off">
+      <label class="matrix-untested"><input type="checkbox" id="matrix-only-untested"> 仅显示未点击</label>
+      <span class="matrix-visible-count" id="matrix-visible-count">显示 108 / 108 种</span>
+    </div>
+    <div class="matrix-tabs" id="matrix-tabs" role="tablist" aria-label="格式分类"></div>
+    <div class="matrix-groups" id="matrix-groups">
+      <div class="matrix-group" data-fmt-group="pdf" data-title="PDF 文档" data-tone="red">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-red">PDF</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">PDF 文档 <span class="matrix-count">1</span></h3>
+            <p class="matrix-group-desc">支持连续多页 / 单页浏览、缩放与页码跳转</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-pdf" href="/download/format/pdf" data-format="pdf" data-group="pdf" data-label="PDF 文档" title="PDF 文档（.pdf）" draggable="false">示例.pdf</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="word" data-title="Word / WPS 文字" data-tone="blue">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-blue">DOC</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">Word / WPS 文字 <span class="matrix-count">9</span></h3>
+            <p class="matrix-group-desc">新版 DOCX 真实分页，旧版 DOC / WPS 还原字体、行距与表格</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-docx" href="/download/format/docx" data-format="docx" data-group="word" data-label="Word 文档" title="Word 文档（.docx）" draggable="false">示例.docx</a>
+        <a class="fmt-link" id="fmt-docm" href="/download/format/docm" data-format="docm" data-group="word" data-label="Word 文档" title="Word 文档（.docm）" draggable="false">示例.docm</a>
+        <a class="fmt-link" id="fmt-dotx" href="/download/format/dotx" data-format="dotx" data-group="word" data-label="Word 模板" title="Word 模板（.dotx）" draggable="false">示例.dotx</a>
+        <a class="fmt-link" id="fmt-dotm" href="/download/format/dotm" data-format="dotm" data-group="word" data-label="Word 模板" title="Word 模板（.dotm）" draggable="false">示例.dotm</a>
+        <a class="fmt-link" id="fmt-doc" href="/download/format/doc" data-format="doc" data-group="word" data-label="Word 文档（97-2003）" title="Word 文档（97-2003）（.doc）" draggable="false">示例.doc</a>
+        <a class="fmt-link" id="fmt-dot" href="/download/format/dot" data-format="dot" data-group="word" data-label="Word 模板（97-2003）" title="Word 模板（97-2003）（.dot）" draggable="false">示例.dot</a>
+        <a class="fmt-link" id="fmt-wps" href="/download/format/wps" data-format="wps" data-group="word" data-label="WPS 文字文档" title="WPS 文字文档（.wps）" draggable="false">示例.wps</a>
+        <a class="fmt-link" id="fmt-wpt" href="/download/format/wpt" data-format="wpt" data-group="word" data-label="WPS 文字模板" title="WPS 文字模板（.wpt）" draggable="false">示例.wpt</a>
+        <a class="fmt-link" id="fmt-rtf" href="/download/format/rtf" data-format="rtf" data-group="word" data-label="RTF 富文本" title="RTF 富文本（.rtf）" draggable="false">示例.rtf</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="excel" data-title="Excel / WPS 表格" data-tone="green">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-green">XLS</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">Excel / WPS 表格 <span class="matrix-count">11</span></h3>
+            <p class="matrix-group-desc">多工作表切换、合并单元格、列宽与公式缓存值</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-xlsx" href="/download/format/xlsx" data-format="xlsx" data-group="excel" data-label="Excel 工作簿" title="Excel 工作簿（.xlsx）" draggable="false">示例.xlsx</a>
+        <a class="fmt-link" id="fmt-xlsm" href="/download/format/xlsm" data-format="xlsm" data-group="excel" data-label="Excel 工作簿" title="Excel 工作簿（.xlsm）" draggable="false">示例.xlsm</a>
+        <a class="fmt-link" id="fmt-xlsb" href="/download/format/xlsb" data-format="xlsb" data-group="excel" data-label="Excel 工作簿" title="Excel 工作簿（.xlsb）" draggable="false">示例.xlsb</a>
+        <a class="fmt-link" id="fmt-xltx" href="/download/format/xltx" data-format="xltx" data-group="excel" data-label="Excel 模板" title="Excel 模板（.xltx）" draggable="false">示例.xltx</a>
+        <a class="fmt-link" id="fmt-xltm" href="/download/format/xltm" data-format="xltm" data-group="excel" data-label="Excel 模板" title="Excel 模板（.xltm）" draggable="false">示例.xltm</a>
+        <a class="fmt-link" id="fmt-xls" href="/download/format/xls" data-format="xls" data-group="excel" data-label="Excel 工作簿（97-2003）" title="Excel 工作簿（97-2003）（.xls）" draggable="false">示例.xls</a>
+        <a class="fmt-link" id="fmt-xlt" href="/download/format/xlt" data-format="xlt" data-group="excel" data-label="Excel 模板（97-2003）" title="Excel 模板（97-2003）（.xlt）" draggable="false">示例.xlt</a>
+        <a class="fmt-link" id="fmt-et" href="/download/format/et" data-format="et" data-group="excel" data-label="WPS 表格" title="WPS 表格（.et）" draggable="false">示例.et</a>
+        <a class="fmt-link" id="fmt-ett" href="/download/format/ett" data-format="ett" data-group="excel" data-label="WPS 表格模板" title="WPS 表格模板（.ett）" draggable="false">示例.ett</a>
+        <a class="fmt-link" id="fmt-csv" href="/download/format/csv" data-format="csv" data-group="excel" data-label="CSV 表格" title="CSV 表格（.csv）" draggable="false">示例.csv</a>
+        <a class="fmt-link" id="fmt-tsv" href="/download/format/tsv" data-format="tsv" data-group="excel" data-label="TSV 表格" title="TSV 表格（.tsv）" draggable="false">示例.tsv</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="ppt" data-title="PPT / WPS 演示" data-tone="orange">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-orange">PPT</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">PPT / WPS 演示 <span class="matrix-count">11</span></h3>
+            <p class="matrix-group-desc">幻灯片高保真渲染，缩略图导航、图表与 SmartArt</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-pptx" href="/download/format/pptx" data-format="pptx" data-group="ppt" data-label="PowerPoint 演示文稿" title="PowerPoint 演示文稿（.pptx）" draggable="false">示例.pptx</a>
+        <a class="fmt-link" id="fmt-pptm" href="/download/format/pptm" data-format="pptm" data-group="ppt" data-label="PowerPoint 演示文稿" title="PowerPoint 演示文稿（.pptm）" draggable="false">示例.pptm</a>
+        <a class="fmt-link" id="fmt-ppsx" href="/download/format/ppsx" data-format="ppsx" data-group="ppt" data-label="PowerPoint 放映" title="PowerPoint 放映（.ppsx）" draggable="false">示例.ppsx</a>
+        <a class="fmt-link" id="fmt-ppsm" href="/download/format/ppsm" data-format="ppsm" data-group="ppt" data-label="PowerPoint 放映" title="PowerPoint 放映（.ppsm）" draggable="false">示例.ppsm</a>
+        <a class="fmt-link" id="fmt-potx" href="/download/format/potx" data-format="potx" data-group="ppt" data-label="PowerPoint 模板" title="PowerPoint 模板（.potx）" draggable="false">示例.potx</a>
+        <a class="fmt-link" id="fmt-potm" href="/download/format/potm" data-format="potm" data-group="ppt" data-label="PowerPoint 模板" title="PowerPoint 模板（.potm）" draggable="false">示例.potm</a>
+        <a class="fmt-link" id="fmt-ppt" href="/download/format/ppt" data-format="ppt" data-group="ppt" data-label="PowerPoint 演示文稿（97-2003）" title="PowerPoint 演示文稿（97-2003）（.ppt）" draggable="false">示例.ppt</a>
+        <a class="fmt-link" id="fmt-pps" href="/download/format/pps" data-format="pps" data-group="ppt" data-label="PowerPoint 放映（97-2003）" title="PowerPoint 放映（97-2003）（.pps）" draggable="false">示例.pps</a>
+        <a class="fmt-link" id="fmt-pot" href="/download/format/pot" data-format="pot" data-group="ppt" data-label="PowerPoint 模板（97-2003）" title="PowerPoint 模板（97-2003）（.pot）" draggable="false">示例.pot</a>
+        <a class="fmt-link" id="fmt-dps" href="/download/format/dps" data-format="dps" data-group="ppt" data-label="WPS 演示文稿" title="WPS 演示文稿（.dps）" draggable="false">示例.dps</a>
+        <a class="fmt-link" id="fmt-dpt" href="/download/format/dpt" data-format="dpt" data-group="ppt" data-label="WPS 演示模板" title="WPS 演示模板（.dpt）" draggable="false">示例.dpt</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="text" data-title="文本 / 配置" data-tone="slate">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-slate">TXT</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">文本 / 配置 <span class="matrix-count">15</span></h3>
+            <p class="matrix-group-desc">纯文本、Markdown、JSON、XML、YAML / TOML / INI 与字幕文件</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-txt" href="/download/format/txt" data-format="txt" data-group="text" data-label="文本文件" title="文本文件（.txt）" draggable="false">示例.txt</a>
+        <a class="fmt-link" id="fmt-md" href="/download/format/md" data-format="md" data-group="text" data-label="Markdown 文档" title="Markdown 文档（.md）" draggable="false">示例.md</a>
+        <a class="fmt-link" id="fmt-json" href="/download/format/json" data-format="json" data-group="text" data-label="JSON 文件" title="JSON 文件（.json）" draggable="false">示例.json</a>
+        <a class="fmt-link" id="fmt-xml" href="/download/format/xml" data-format="xml" data-group="text" data-label="XML 文件" title="XML 文件（.xml）" draggable="false">示例.xml</a>
+        <a class="fmt-link" id="fmt-yaml" href="/download/format/yaml" data-format="yaml" data-group="text" data-label="YAML 配置" title="YAML 配置（.yaml）" draggable="false">示例.yaml</a>
+        <a class="fmt-link" id="fmt-yml" href="/download/format/yml" data-format="yml" data-group="text" data-label="YAML 配置" title="YAML 配置（.yml）" draggable="false">示例.yml</a>
+        <a class="fmt-link" id="fmt-toml" href="/download/format/toml" data-format="toml" data-group="text" data-label="TOML 配置" title="TOML 配置（.toml）" draggable="false">示例.toml</a>
+        <a class="fmt-link" id="fmt-ini" href="/download/format/ini" data-format="ini" data-group="text" data-label="INI 配置文件" title="INI 配置文件（.ini）" draggable="false">示例.ini</a>
+        <a class="fmt-link" id="fmt-env" href="/download/format/env" data-format="env" data-group="text" data-label="环境变量文件" title="环境变量文件（.env）" draggable="false">示例.env</a>
+        <a class="fmt-link" id="fmt-conf" href="/download/format/conf" data-format="conf" data-group="text" data-label="配置文件" title="配置文件（.conf）" draggable="false">示例.conf</a>
+        <a class="fmt-link" id="fmt-properties" href="/download/format/properties" data-format="properties" data-group="text" data-label="属性配置文件" title="属性配置文件（.properties）" draggable="false">示例.properties</a>
+        <a class="fmt-link" id="fmt-lrc" href="/download/format/lrc" data-format="lrc" data-group="text" data-label="LRC 歌词文件" title="LRC 歌词文件（.lrc）" draggable="false">示例.lrc</a>
+        <a class="fmt-link" id="fmt-srt" href="/download/format/srt" data-format="srt" data-group="text" data-label="SRT 字幕文件" title="SRT 字幕文件（.srt）" draggable="false">示例.srt</a>
+        <a class="fmt-link" id="fmt-vtt" href="/download/format/vtt" data-format="vtt" data-group="text" data-label="WebVTT 字幕" title="WebVTT 字幕（.vtt）" draggable="false">示例.vtt</a>
+        <a class="fmt-link" id="fmt-log" href="/download/format/log" data-format="log" data-group="text" data-label="日志文件" title="日志文件（.log）" draggable="false">示例.log</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="frontend" data-title="前端与标记" data-tone="orange">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-orange">WEB</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">前端与标记 <span class="matrix-count">13</span></h3>
+            <p class="matrix-group-desc">HTML / CSS / JavaScript / TypeScript / Vue / Svelte 等前端源码语法高亮</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-html" href="/download/format/html" data-format="html" data-group="frontend" data-label="HTML 网页源码" title="HTML 网页源码（.html）" draggable="false">示例.html</a>
+        <a class="fmt-link" id="fmt-htm" href="/download/format/htm" data-format="htm" data-group="frontend" data-label="HTML 网页源码" title="HTML 网页源码（.htm）" draggable="false">示例.htm</a>
+        <a class="fmt-link" id="fmt-css" href="/download/format/css" data-format="css" data-group="frontend" data-label="CSS 样式表" title="CSS 样式表（.css）" draggable="false">示例.css</a>
+        <a class="fmt-link" id="fmt-scss" href="/download/format/scss" data-format="scss" data-group="frontend" data-label="SCSS 样式表" title="SCSS 样式表（.scss）" draggable="false">示例.scss</a>
+        <a class="fmt-link" id="fmt-less" href="/download/format/less" data-format="less" data-group="frontend" data-label="Less 样式表" title="Less 样式表（.less）" draggable="false">示例.less</a>
+        <a class="fmt-link" id="fmt-js" href="/download/format/js" data-format="js" data-group="frontend" data-label="JavaScript 脚本" title="JavaScript 脚本（.js）" draggable="false">示例.js</a>
+        <a class="fmt-link" id="fmt-mjs" href="/download/format/mjs" data-format="mjs" data-group="frontend" data-label="JavaScript 模块" title="JavaScript 模块（.mjs）" draggable="false">示例.mjs</a>
+        <a class="fmt-link" id="fmt-cjs" href="/download/format/cjs" data-format="cjs" data-group="frontend" data-label="CommonJS 模块" title="CommonJS 模块（.cjs）" draggable="false">示例.cjs</a>
+        <a class="fmt-link" id="fmt-jsx" href="/download/format/jsx" data-format="jsx" data-group="frontend" data-label="React JSX 源码" title="React JSX 源码（.jsx）" draggable="false">示例.jsx</a>
+        <a class="fmt-link" id="fmt-ts" href="/download/format/ts" data-format="ts" data-group="frontend" data-label="TypeScript 源码" title="TypeScript 源码（.ts）" draggable="false">示例.ts</a>
+        <a class="fmt-link" id="fmt-tsx" href="/download/format/tsx" data-format="tsx" data-group="frontend" data-label="React TSX 源码" title="React TSX 源码（.tsx）" draggable="false">示例.tsx</a>
+        <a class="fmt-link" id="fmt-vue" href="/download/format/vue" data-format="vue" data-group="frontend" data-label="Vue 单文件组件" title="Vue 单文件组件（.vue）" draggable="false">示例.vue</a>
+        <a class="fmt-link" id="fmt-svelte" href="/download/format/svelte" data-format="svelte" data-group="frontend" data-label="Svelte 组件" title="Svelte 组件（.svelte）" draggable="false">示例.svelte</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="code" data-title="编程与脚本" data-tone="blue">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-blue">CODE</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">编程与脚本 <span class="matrix-count">25</span></h3>
+            <p class="matrix-group-desc">Python / Java / C++ / Go / Rust / Shell / SQL / Diff 等源码与脚本</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-py" href="/download/format/py" data-format="py" data-group="code" data-label="Python 源码" title="Python 源码（.py）" draggable="false">示例.py</a>
+        <a class="fmt-link" id="fmt-java" href="/download/format/java" data-format="java" data-group="code" data-label="Java 源码" title="Java 源码（.java）" draggable="false">示例.java</a>
+        <a class="fmt-link" id="fmt-cpp" href="/download/format/cpp" data-format="cpp" data-group="code" data-label="C++ 源码" title="C++ 源码（.cpp）" draggable="false">示例.cpp</a>
+        <a class="fmt-link" id="fmt-hpp" href="/download/format/hpp" data-format="hpp" data-group="code" data-label="C++ 头文件" title="C++ 头文件（.hpp）" draggable="false">示例.hpp</a>
+        <a class="fmt-link" id="fmt-cs" href="/download/format/cs" data-format="cs" data-group="code" data-label="C# 源码" title="C# 源码（.cs）" draggable="false">示例.cs</a>
+        <a class="fmt-link" id="fmt-go" href="/download/format/go" data-format="go" data-group="code" data-label="Go 源码" title="Go 源码（.go）" draggable="false">示例.go</a>
+        <a class="fmt-link" id="fmt-rs" href="/download/format/rs" data-format="rs" data-group="code" data-label="Rust 源码" title="Rust 源码（.rs）" draggable="false">示例.rs</a>
+        <a class="fmt-link" id="fmt-php" href="/download/format/php" data-format="php" data-group="code" data-label="PHP 源码" title="PHP 源码（.php）" draggable="false">示例.php</a>
+        <a class="fmt-link" id="fmt-rb" href="/download/format/rb" data-format="rb" data-group="code" data-label="Ruby 源码" title="Ruby 源码（.rb）" draggable="false">示例.rb</a>
+        <a class="fmt-link" id="fmt-swift" href="/download/format/swift" data-format="swift" data-group="code" data-label="Swift 源码" title="Swift 源码（.swift）" draggable="false">示例.swift</a>
+        <a class="fmt-link" id="fmt-kt" href="/download/format/kt" data-format="kt" data-group="code" data-label="Kotlin 源码" title="Kotlin 源码（.kt）" draggable="false">示例.kt</a>
+        <a class="fmt-link" id="fmt-scala" href="/download/format/scala" data-format="scala" data-group="code" data-label="Scala 源码" title="Scala 源码（.scala）" draggable="false">示例.scala</a>
+        <a class="fmt-link" id="fmt-sh" href="/download/format/sh" data-format="sh" data-group="code" data-label="Shell 脚本" title="Shell 脚本（.sh）" draggable="false">示例.sh</a>
+        <a class="fmt-link" id="fmt-bash" href="/download/format/bash" data-format="bash" data-group="code" data-label="Bash 脚本" title="Bash 脚本（.bash）" draggable="false">示例.bash</a>
+        <a class="fmt-link" id="fmt-zsh" href="/download/format/zsh" data-format="zsh" data-group="code" data-label="Zsh 脚本" title="Zsh 脚本（.zsh）" draggable="false">示例.zsh</a>
+        <a class="fmt-link" id="fmt-bat" href="/download/format/bat" data-format="bat" data-group="code" data-label="Windows 批处理" title="Windows 批处理（.bat）" draggable="false">示例.bat</a>
+        <a class="fmt-link" id="fmt-ps1" href="/download/format/ps1" data-format="ps1" data-group="code" data-label="PowerShell 脚本" title="PowerShell 脚本（.ps1）" draggable="false">示例.ps1</a>
+        <a class="fmt-link" id="fmt-sql" href="/download/format/sql" data-format="sql" data-group="code" data-label="SQL 脚本" title="SQL 脚本（.sql）" draggable="false">示例.sql</a>
+        <a class="fmt-link" id="fmt-lua" href="/download/format/lua" data-format="lua" data-group="code" data-label="Lua 脚本" title="Lua 脚本（.lua）" draggable="false">示例.lua</a>
+        <a class="fmt-link" id="fmt-dart" href="/download/format/dart" data-format="dart" data-group="code" data-label="Dart 源码" title="Dart 源码（.dart）" draggable="false">示例.dart</a>
+        <a class="fmt-link" id="fmt-diff" href="/download/format/diff" data-format="diff" data-group="code" data-label="Diff 差异文件" title="Diff 差异文件（.diff）" draggable="false">示例.diff</a>
+        <a class="fmt-link" id="fmt-patch" href="/download/format/patch" data-format="patch" data-group="code" data-label="补丁文件" title="补丁文件（.patch）" draggable="false">示例.patch</a>
+        <a class="fmt-link" id="fmt-graphql" href="/download/format/graphql" data-format="graphql" data-group="code" data-label="GraphQL 模式" title="GraphQL 模式（.graphql）" draggable="false">示例.graphql</a>
+        <a class="fmt-link" id="fmt-proto" href="/download/format/proto" data-format="proto" data-group="code" data-label="Protobuf 定义" title="Protobuf 定义（.proto）" draggable="false">示例.proto</a>
+        <a class="fmt-link" id="fmt-pl" href="/download/format/pl" data-format="pl" data-group="code" data-label="Perl 脚本" title="Perl 脚本（.pl）" draggable="false">示例.pl</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="image" data-title="图片文件" data-tone="violet">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-violet">IMG</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">图片文件 <span class="matrix-count">8</span></h3>
+            <p class="matrix-group-desc">仅在页面明确标记为图片附件时拦截预览</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-png" href="/download/format/png" data-format="png" data-group="image" data-label="PNG 图片" title="PNG 图片（.png）" draggable="false">示例.png</a>
+        <a class="fmt-link" id="fmt-jpg" href="/download/format/jpg" data-format="jpg" data-group="image" data-label="JPEG 图片" title="JPEG 图片（.jpg）" draggable="false">示例.jpg</a>
+        <a class="fmt-link" id="fmt-jpeg" href="/download/format/jpeg" data-format="jpeg" data-group="image" data-label="JPEG 图片" title="JPEG 图片（.jpeg）" draggable="false">示例.jpeg</a>
+        <a class="fmt-link" id="fmt-gif" href="/download/format/gif" data-format="gif" data-group="image" data-label="GIF 图片" title="GIF 图片（.gif）" draggable="false">示例.gif</a>
+        <a class="fmt-link" id="fmt-webp" href="/download/format/webp" data-format="webp" data-group="image" data-label="WebP 图片" title="WebP 图片（.webp）" draggable="false">示例.webp</a>
+        <a class="fmt-link" id="fmt-bmp" href="/download/format/bmp" data-format="bmp" data-group="image" data-label="BMP 图片" title="BMP 图片（.bmp）" draggable="false">示例.bmp</a>
+        <a class="fmt-link" id="fmt-svg" href="/download/format/svg" data-format="svg" data-group="image" data-label="SVG 图片" title="SVG 图片（.svg）" draggable="false">示例.svg</a>
+        <a class="fmt-link" id="fmt-avif" href="/download/format/avif" data-format="avif" data-group="image" data-label="AVIF 图片" title="AVIF 图片（.avif）" draggable="false">示例.avif</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="design" data-title="设计 / 图片素材" data-tone="red">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-red">PS</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">设计 / 图片素材 <span class="matrix-count">4</span></h3>
+            <p class="matrix-group-desc">Photoshop PSD / PSB 合并图、PDF 兼容的 Illustrator AI；EPS 提示下载</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-psd" href="/download/format/psd" data-format="psd" data-group="design" data-label="Photoshop 文档" title="Photoshop 文档（.psd）" draggable="false">示例.psd</a>
+        <a class="fmt-link" id="fmt-psb" href="/download/format/psb" data-format="psb" data-group="design" data-label="Photoshop 大型文档" title="Photoshop 大型文档（.psb）" draggable="false">示例.psb</a>
+        <a class="fmt-link" id="fmt-ai" href="/download/format/ai" data-format="ai" data-group="design" data-label="Illustrator 矢量文件" title="Illustrator 矢量文件（.ai）" draggable="false">示例.ai</a>
+        <a class="fmt-link" id="fmt-eps" href="/download/format/eps" data-format="eps" data-group="design" data-label="EPS 矢量图" title="EPS 矢量图（.eps）" draggable="false">示例.eps</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="cad" data-title="CAD / 工程图纸" data-tone="slate">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-slate">CAD</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">CAD / 工程图纸 <span class="matrix-count">3</span></h3>
+            <p class="matrix-group-desc">AutoCAD DXF 二维图纸在线渲染与缩放平移；DWG / DWF 提示下载</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-dxf" href="/download/format/dxf" data-format="dxf" data-group="cad" data-label="AutoCAD DXF 图纸" title="AutoCAD DXF 图纸（.dxf）" draggable="false">示例.dxf</a>
+        <a class="fmt-link" id="fmt-dwg" href="/download/format/dwg" data-format="dwg" data-group="cad" data-label="AutoCAD DWG 图纸" title="AutoCAD DWG 图纸（.dwg）" draggable="false">示例.dwg</a>
+        <a class="fmt-link" id="fmt-dwf" href="/download/format/dwf" data-format="dwf" data-group="cad" data-label="Autodesk DWF 图纸" title="Autodesk DWF 图纸（.dwf）" draggable="false">示例.dwf</a>
+        </div>
+      </div>
+      <div class="matrix-group" data-fmt-group="archive" data-title="压缩包" data-tone="green">
+        <div class="matrix-group-head">
+          <span class="matrix-badge tone-green">ZIP</span>
+          <div class="matrix-group-copy">
+            <h3 class="matrix-group-title">压缩包 <span class="matrix-count">8</span></h3>
+            <p class="matrix-group-desc">ZIP / TAR / GZ / TGZ 在线目录预览；RAR / 7Z / BZ2 / XZ 提供说明与下载</p>
+          </div>
+        </div>
+        <div class="matrix-links">
+        <a class="fmt-link" id="fmt-zip" href="/download/format/zip" data-format="zip" data-group="archive" data-label="ZIP 压缩包" title="ZIP 压缩包（.zip）" draggable="false">示例.zip</a>
+        <a class="fmt-link" id="fmt-rar" href="/download/format/rar" data-format="rar" data-group="archive" data-label="RAR 压缩包" title="RAR 压缩包（.rar）" draggable="false">示例.rar</a>
+        <a class="fmt-link" id="fmt-7z" href="/download/format/7z" data-format="7z" data-group="archive" data-label="7Z 压缩包" title="7Z 压缩包（.7z）" draggable="false">示例.7z</a>
+        <a class="fmt-link" id="fmt-tar" href="/download/format/tar" data-format="tar" data-group="archive" data-label="TAR 归档包" title="TAR 归档包（.tar）" draggable="false">示例.tar</a>
+        <a class="fmt-link" id="fmt-gz" href="/download/format/gz" data-format="gz" data-group="archive" data-label="GZip / TAR.GZ 压缩包" title="GZip / TAR.GZ 压缩包（.gz）" draggable="false">示例.gz</a>
+        <a class="fmt-link" id="fmt-tgz" href="/download/format/tgz" data-format="tgz" data-group="archive" data-label="TGZ 压缩包" title="TGZ 压缩包（.tgz）" draggable="false">示例.tgz</a>
+        <a class="fmt-link" id="fmt-bz2" href="/download/format/bz2" data-format="bz2" data-group="archive" data-label="BZip2 压缩包" title="BZip2 压缩包（.bz2）" draggable="false">示例.bz2</a>
+        <a class="fmt-link" id="fmt-xz" href="/download/format/xz" data-format="xz" data-group="archive" data-label="XZ 压缩包" title="XZ 压缩包（.xz）" draggable="false">示例.xz</a>
+        </div>
+      </div>
+    </div>
+    <div class="matrix-empty" id="matrix-empty" hidden>没有匹配的格式，请调整关键字或分类。</div>
+    <div class="matrix-foot">说明：PDF / Office / WPS 等使用真实样本；代码与配置文件使用内置示例；EPS 由内置 PostScript 子集渲染；RAR4/5 与 7Z 展示目录索引（不解压）；BZ2 / XZ 在线解压并识别 TAR.BZ2 / TAR.XZ；DWG 尝试提取内嵌预览缩略图；DWF / DWFx 展示 ZIP 图纸包目录（不解析矢量图元）。压缩包测试：<code>gz</code> 返回 TAR.GZ 内容，<code>tgz</code> 返回 TGZ 内容，<code>tar</code> 返回 TAR 目录，<code>zip</code> 返回 ZIP 目录。</div>
+  </section>
 
   <div class="grid">
     <section class="card">
@@ -123,6 +445,42 @@
       <a id="pptx-embedded-xlsx" href="/download?id=embedded">含嵌入表格的演示文稿.pptx</a>
       <a id="doc-gov-guide" href="/download?id=govdoc">2026年度在深广东省重点实验室立项资助项目申请指南.doc</a>
       <a id="wps-gov-review" href="/download?id=govwps">2026年度在深广东省重点实验室立项资助项目形式审查要点.wps</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>代码、设计与压缩包</h2>
+    <div class="inline-zone">
+      <a id="code-js" href="/download?id=js">app.js</a>
+      <a id="code-py" href="/download?id=py">sample.py</a>
+      <a id="code-html" href="/download?id=html">index.html</a>
+      <a id="code-yaml" href="/download?id=yaml">config.yaml</a>
+      <a id="code-diff" href="/download?id=diff">change.diff</a>
+      <a id="design-psd" href="/download?id=psd">banner.psd</a>
+      <a id="design-ai" href="/download?id=ai">logo.ai</a>
+      <a id="cad-dxf" href="/download?id=dxf">layout.dxf</a>
+      <a id="archive-zip" href="/download?id=zip">资料包.zip</a>
+      <a id="archive-tar-gz" href="/download?id=tgz">backup.tar.gz</a>
+      <a id="archive-gz" href="/download?id=gz">notes.txt.gz</a>
+      <a id="archive-rar" href="/download?id=rar">受保护资料.rar</a>
+      <a id="archive-7z" href="/download?id=7z">归档.7z</a>
+      <a id="cad-dwg" href="/download?id=dwg">图纸.dwg</a>
+      <a id="design-eps" href="/download?id=eps">矢量图.eps</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>正文中的附件与普通文章链接</h2>
+    <div class="article-mock">
+      <p>附件：项目申报基本条件</p>
+      <div class="fjdown">
+        <p><a id="article-attachment" href="/download?id=docx" title="附件：项目申报基本条件.docx" download="附件：项目申报基本条件.docx">附件：项目申报基本条件.docx</a></p>
+      </div>
+      <p>文章来源于：<br><a id="article-nav-html" data-native-nav href="/about.html" target="_blank" rel="nofollow">深圳市科技创新局关于启动2026年深圳市高层次人才团队（孔雀团队）创业项目申报工作的通知</a></p>
+      <p><a id="article-nav-route" data-native-nav href="/article/55881" rel="nofollow">深圳市科技创新局关于启动2026年深圳市高层次人才团队（孔雀团队）创业项目申报工作的通知</a></p>
+      <p><a id="article-generic" data-native-nav href="/article/55881">查看详情</a></p>
+      <p><a id="article-brand-title" data-native-nav href="/article/55881">Node.js 教程</a></p>
+      <p><a id="article-domain-ai" data-native-nav href="https://example.ai/about">example.ai</a></p>
     </div>
   </section>
 
@@ -203,6 +561,12 @@
     event.preventDefault();
     window.__normalLinkClicked = true;
   });
+  document.querySelectorAll('a[data-native-nav]').forEach((anchor) => {
+    anchor.addEventListener('click', (event) => {
+      event.preventDefault();
+      window.__nativeNavClicks = (window.__nativeNavClicks || 0) + 1;
+    });
+  });
   {
     const shadowRoot = document.getElementById('shadow-host').attachShadow({ mode: 'open' });
     shadowRoot.innerHTML = '<style>a{color:#1d4ed8;font-weight:600;text-decoration:none}</style><a href="/download?id=docx">Shadow附件.docx</a>';
@@ -216,6 +580,136 @@
     slot.textContent = '';
     slot.appendChild(link);
   }, 250);
+
+  // ---------- 108-format test matrix: filters, category tabs, click progress ----------
+  (function initFormatMatrix() {
+    const matrix = document.getElementById('format-matrix');
+    if (!matrix) return;
+    const links = [...matrix.querySelectorAll('.fmt-link')];
+    const groups = [...matrix.querySelectorAll('.matrix-group')];
+    const search = document.getElementById('matrix-search');
+    const onlyUntested = document.getElementById('matrix-only-untested');
+    const tabsEl = document.getElementById('matrix-tabs');
+    const emptyEl = document.getElementById('matrix-empty');
+    const visibleCountEl = document.getElementById('matrix-visible-count');
+    const testedCountEl = document.getElementById('matrix-tested-count');
+    const totalCountEl = document.getElementById('matrix-total-count');
+    const progressBar = document.getElementById('matrix-progress-bar');
+    const resetBtn = document.getElementById('matrix-reset');
+    const STORAGE_KEY = 'harness-format-matrix-tested-v1';
+    const total = links.length;
+    let activeGroup = 'all';
+    const tested = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      if (Array.isArray(saved)) {
+        for (const ext of saved) {
+          if (typeof ext === 'string' && links.some((link) => link.dataset.format === ext)) tested.add(ext);
+        }
+      }
+    } catch {
+      // ignore storage failures (private mode / disabled storage)
+    }
+    totalCountEl.textContent = String(total);
+
+    const tabs = [{ id: 'all', label: '全部', count: total }];
+    for (const group of groups) {
+      tabs.push({
+        id: group.dataset.fmtGroup,
+        label: group.dataset.title || group.dataset.fmtGroup,
+        count: group.querySelectorAll('.fmt-link').length
+      });
+    }
+    for (const tab of tabs) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'matrix-tab' + (tab.id === 'all' ? ' is-active' : '');
+      button.dataset.matrixTab = tab.id;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', tab.id === 'all' ? 'true' : 'false');
+      button.textContent = `${tab.label} ${tab.count}`;
+      button.addEventListener('click', () => {
+        activeGroup = tab.id;
+        for (const el of tabsEl.querySelectorAll('.matrix-tab')) {
+          const active = el.dataset.matrixTab === activeGroup;
+          el.classList.toggle('is-active', active);
+          el.setAttribute('aria-selected', active ? 'true' : 'false');
+        }
+        applyFilters();
+      });
+      tabsEl.appendChild(button);
+    }
+
+    function applyFilters() {
+      const query = search.value.trim().toLowerCase();
+      let visibleTotal = 0;
+      for (const group of groups) {
+        let visibleGroup = 0;
+        const groupId = group.dataset.fmtGroup;
+        for (const link of group.querySelectorAll('.fmt-link')) {
+          const ext = link.dataset.format;
+          const label = String(link.dataset.label || '').toLowerCase();
+          const matchesQuery = !query || ext.includes(query) || label.includes(query);
+          const matchesGroup = activeGroup === 'all' || activeGroup === groupId;
+          const matchesUntested = !onlyUntested.checked || !tested.has(ext);
+          const show = matchesQuery && matchesGroup && matchesUntested;
+          link.hidden = !show;
+          if (show) {
+            visibleGroup += 1;
+            visibleTotal += 1;
+          }
+        }
+        group.hidden = visibleGroup === 0;
+      }
+      emptyEl.hidden = visibleTotal > 0;
+      visibleCountEl.textContent = `显示 ${visibleTotal} / ${total} 种`;
+    }
+
+    function renderTested() {
+      for (const link of links) {
+        const done = tested.has(link.dataset.format);
+        link.classList.toggle('is-tested', done);
+        if (done) link.setAttribute('aria-label', `${link.textContent.trim()}（已测试）`);
+        else link.removeAttribute('aria-label');
+      }
+      testedCountEl.textContent = String(tested.size);
+      progressBar.style.width = `${total ? Math.round((tested.size / total) * 100) : 0}%`;
+      applyFilters();
+    }
+
+    function saveTested() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...tested]));
+      } catch {
+        // ignore storage failures
+      }
+    }
+
+    function markTested(link) {
+      if (!link || tested.has(link.dataset.format)) return;
+      tested.add(link.dataset.format);
+      saveTested();
+      renderTested();
+    }
+
+    window.addEventListener('pointerdown', (event) => {
+      const link = event.target instanceof Element ? event.target.closest('.fmt-link') : null;
+      if (link) markTested(link);
+    }, true);
+    window.addEventListener('click', (event) => {
+      const link = event.target instanceof Element ? event.target.closest('.fmt-link') : null;
+      if (link) markTested(link);
+    }, true);
+
+    search.addEventListener('input', applyFilters);
+    onlyUntested.addEventListener('change', applyFilters);
+    resetBtn.addEventListener('click', () => {
+      tested.clear();
+      saveTested();
+      renderTested();
+    });
+    renderTested();
+  })();
 </script>
 </body>
 </html>

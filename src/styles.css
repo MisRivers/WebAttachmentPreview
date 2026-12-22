@@ -286,6 +286,12 @@
   transform: scale(0.95);
 }
 
+.ap-root .ap-settings-btn:hover {
+  background: var(--ap-accent-soft);
+  border-color: #bfdbfe;
+  color: var(--ap-accent);
+}
+
 /* ---------- Body / states ---------- */
 
 .ap-body {
@@ -2175,5 +2181,634 @@
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---------- Code / source files ---------- */
+
+.ap-code-viewer {
+  background: #f8fafc;
+}
+
+.ap-code-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ap-code-lang-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3b82f6;
+}
+
+.ap-code-stats {
+  font-size: 11.5px;
+  color: var(--ap-faint);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-code-actions {
+  gap: 6px;
+}
+
+.ap-code-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--ap-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ap-ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ap-code-tool:hover {
+  background: var(--ap-soft);
+  border-color: var(--ap-line-strong);
+  color: var(--ap-ink);
+}
+
+.ap-code-tool[aria-pressed="true"] {
+  background: var(--ap-accent-soft);
+  border-color: #bfdbfe;
+  color: var(--ap-accent);
+}
+
+.ap-code-tool.is-ok {
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+.ap-code-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: #fbfcfe;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c1ccda transparent;
+}
+
+.ap-code-scroll::-webkit-scrollbar,
+.ap-archive-scroll::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+.ap-code-scroll::-webkit-scrollbar-thumb,
+.ap-archive-scroll::-webkit-scrollbar-thumb {
+  background: #c1ccda;
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+.ap-code-lines {
+  min-width: max-content;
+  padding: 12px 0 32px;
+  color: #1f2937;
+  font-family: var(--ap-mono);
+  font-size: 13px;
+  line-height: 1.68;
+  tab-size: 4;
+}
+
+.ap-code-line {
+  display: flex;
+  align-items: stretch;
+  min-height: 1.68em;
+}
+
+.ap-code-no {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 58px;
+  padding: 0 14px 0 8px;
+  text-align: right;
+  color: #94a3b8;
+  background: #f3f6fa;
+  border-right: 1px solid #e6edf5;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-code-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 18px 0 14px;
+  white-space: pre;
+  user-select: text;
+}
+
+.ap-code-viewer.ap-code-wrap .ap-code-lines {
+  min-width: 0;
+}
+
+.ap-code-viewer.ap-code-wrap .ap-code-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ap-tok-comment { color: #7b8794; font-style: italic; }
+.ap-tok-string { color: #0f766e; }
+.ap-tok-keyword { color: #7c3aed; font-weight: 600; }
+.ap-tok-number { color: #c2410c; }
+.ap-tok-literal { color: #be123c; }
+.ap-tok-tag { color: #1d4ed8; }
+.ap-tok-attr { color: #9a3412; }
+.ap-tok-meta { color: #64748b; }
+.ap-tok-added { color: #15803d; background: #ecfdf5; }
+.ap-tok-removed { color: #b91c1c; background: #fef2f2; }
+
+/* ---------- PSD / AI / design files ---------- */
+
+.ap-psd-scroll {
+  background-color: #e9edf3;
+  background-image:
+    linear-gradient(45deg, #dde4ee 25%, transparent 25%),
+    linear-gradient(-45deg, #dde4ee 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #dde4ee 75%),
+    linear-gradient(-45deg, transparent 75%, #dde4ee 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+.ap-psd-canvas {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.ap-ai-viewer {
+  flex-direction: column;
+  background: #e9edf3;
+}
+
+.ap-ai-viewer > .ap-pdf {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- CAD / DXF ---------- */
+
+.ap-dxf-viewer {
+  background: #0b1220;
+}
+
+.ap-dxf-toolbar {
+  background: #111a2e;
+  border-bottom-color: rgba(148, 163, 184, 0.18);
+}
+
+.ap-dxf-info {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ap-dxf-warn {
+  color: #fbbf24;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ap-dxf-actions {
+  gap: 4px;
+}
+
+.ap-dxf-toolbar .ap-icon-btn,
+.ap-dxf-toolbar .ap-zoom-label {
+  color: #cbd5e1;
+}
+
+.ap-dxf-toolbar .ap-icon-btn:hover:not(:disabled),
+.ap-dxf-toolbar .ap-zoom-label:hover {
+  background: rgba(148, 163, 184, 0.16);
+  color: #fff;
+}
+
+.ap-dxf-toolbar .ap-tb-hint {
+  color: #7f8ea6;
+}
+
+.ap-dxf-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ap-dxf-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ap-dxf-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+/* ---------- EPS vector preview ---------- */
+
+.ap-eps-viewer {
+  background: #e8edf4;
+}
+
+.ap-eps-info {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ap-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ap-eps-actions {
+  gap: 4px;
+}
+
+.ap-eps-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ap-eps-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ap-eps-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.ap-dwg-viewer {
+  background: #e9edf3;
+}
+
+/* ---------- Archives ---------- */
+
+.ap-archive-viewer {
+  background: #eef2f7;
+}
+
+.ap-archive-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  background: #fff;
+  border-bottom: 1px solid var(--ap-line);
+}
+
+.ap-archive-summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.ap-archive-badge {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 14px -7px rgba(15, 23, 42, 0.45);
+}
+
+.ap-archive-summary-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ap-archive-title {
+  color: var(--ap-ink);
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.ap-archive-kind {
+  color: var(--ap-faint);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ap-archive-stats {
+  color: var(--ap-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.ap-archive-filter-wrap {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ap-archive-filter {
+  width: 220px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--ap-line-strong);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ap-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ap-archive-filter:focus {
+  border-color: var(--ap-accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.ap-archive-filter-count {
+  color: var(--ap-faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-archive-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 18px 18px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c1ccda transparent;
+}
+
+.ap-archive-list {
+  background: #fff;
+  border: 1px solid var(--ap-line);
+  border-radius: 14px;
+  box-shadow: 0 2px 8px -5px rgba(15, 23, 42, 0.12);
+}
+
+.ap-archive-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 98px 98px 132px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-bottom: 1px solid #eef2f6;
+  color: var(--ap-ink-2);
+  font-size: 12.5px;
+}
+
+.ap-archive-row:last-child {
+  border-bottom: none;
+}
+
+.ap-archive-header-row {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-top: 9px;
+  padding-bottom: 9px;
+  background: #f8fafc;
+  border-bottom: 1px solid var(--ap-line);
+  border-radius: 13px 13px 0 0;
+  color: var(--ap-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.ap-archive-row:not(.ap-archive-header-row):hover {
+  background: #f8fbff;
+}
+
+.ap-archive-cell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-archive-name-col {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ap-archive-file-badge {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.ap-archive-name {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ap-archive-dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ap-faint);
+  font-size: 11.5px;
+}
+
+.ap-archive-base {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ap-ink);
+  font-weight: 600;
+}
+
+.ap-archive-lock {
+  flex: 0 0 auto;
+  margin-left: 7px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.ap-archive-num-col {
+  text-align: right;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-archive-date-col {
+  text-align: right;
+  color: var(--ap-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-archive-no-results {
+  padding: 28px 20px;
+}
+
+.ap-archive-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 18px;
+  background: #f8fafc;
+  border-top: 1px solid var(--ap-line);
+  color: var(--ap-faint);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.ap-archive-foot svg {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 760px) {
+  .ap-code-lines {
+    font-size: 12px;
+  }
+
+  .ap-code-no {
+    width: 44px;
+    padding: 0 8px 0 4px;
+  }
+
+  .ap-code-text {
+    padding: 0 12px 0 9px;
+  }
+
+  .ap-code-stats {
+    display: none;
+  }
+
+  .ap-code-tool {
+    padding: 0 7px;
+  }
+
+  .ap-archive-head {
+    padding: 10px 12px;
+    gap: 9px;
+  }
+
+  .ap-archive-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    font-size: 10px;
+  }
+
+  .ap-archive-filter-wrap {
+    width: 100%;
+  }
+
+  .ap-archive-filter {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .ap-archive-scroll {
+    padding: 10px 10px 14px;
+  }
+
+  .ap-archive-row {
+    grid-template-columns: minmax(0, 1fr) 82px;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .ap-archive-packed-col,
+  .ap-archive-date-col {
+    display: none;
+  }
+
+  .ap-archive-foot {
+    padding: 7px 12px;
+    font-size: 11px;
+  }
+
+  .ap-dxf-info {
+    max-width: 150px;
   }
 }

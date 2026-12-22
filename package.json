@@ -1,6 +1,6 @@
 {
   "name": "web-attachment-preview",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "author": "MisRivers",
   "license": "MIT",
@@ -16,20 +16,24 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "fixtures": "node tests/make-fixtures.mjs && node tests/make-extra-pdfs.mjs",
+    "fixtures": "node tests/make-fixtures.mjs && node tests/make-extra-pdfs.mjs && node tests/make-new-fixtures.mjs",
     "test:unit": "node tests/unit-tests.mjs",
     "test:e2e": "node tests/run-tests.mjs",
+    "test:site": "node tests/serve-harness.mjs",
     "test": "node tests/unit-tests.mjs && node tests/run-tests.mjs"
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.4.0",
     "@mdgate/ppt": "^0.6.26",
+    "buffer": "^6.0.3",
     "docx-preview": "^0.4.1",
     "jszip": "3.10.1",
     "mammoth": "1.13.1",
     "pdfjs-dist": "3.11.174",
     "ppt-codec": "^2.2.30",
-    "xlsx": "0.18.5"
+    "seek-bzip": "^2.0.0",
+    "xlsx": "0.18.5",
+    "xz-decompress": "^0.2.3"
   },
   "devDependencies": {
     "docx": "9.18.0",

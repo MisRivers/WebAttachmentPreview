@@ -47,7 +47,7 @@ const metadata = `// ==UserScript==
 // @name         网页附件弹窗预览
 // @namespace    https://github.com/MisRivers/WebAttachmentPreview
 // @version      ${pkg.version}
-// @description  在任意网页点击 PDF / Word / Excel / PPT / WPS / 旧版 Office 等附件，先弹窗预览，确认后再下载；高保真还原 Word/PPT/WPS 版式，PDF 默认多页连续显示并可切换单页，支持居中固定与全屏两种弹窗，自动识别网页附件名并兼容登录会话。
+// @description  在任意网页点击 PDF / Word / Excel / PPT / WPS / 旧版 Office 等附件，先弹窗预览，确认后再下载；高保真还原 Word/PPT/WPS 版式，PDF 默认多页连续显示并可切换单页，支持居中固定与全屏两种弹窗，自动识别网页附件名并兼容登录会话；新增代码/配置、PSD/PSB、AI（PDF 兼容）、EPS、DXF/DWG/DWF、ZIP/TAR/GZ/RAR/7Z/BZ2/XZ 目录等格式预览；内置可视化设置中心，可自定义适配域名（白名单/黑名单、一键添加当前泛域名）、分类开关预览格式、调整预览行为并导入导出 JSON 配置。
 // @author       MisRivers
 // @license      MIT
 // @icon         https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/assets/icon-128.png
@@ -67,6 +67,9 @@ const metadata = `// ==UserScript==
 // @match        *://*/*
 // @run-at       document-idle
 // @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_registerMenuCommand
 // @connect      *
 // ==/UserScript==
 //
@@ -112,7 +115,8 @@ const result = await build({
   plugins,
   logLevel: 'warning',
   define: {
-    'process.env.NODE_ENV': '"production"'
+    'process.env.NODE_ENV': '"production"',
+    __APP_VERSION__: JSON.stringify(pkg.version)
   }
 });
 

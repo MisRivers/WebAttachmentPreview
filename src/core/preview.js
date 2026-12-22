@@ -13,6 +13,8 @@ import { ensureExtension } from './filename.js';
 import { inspectAttachmentBlob } from './sniff.js';
 import { formatBytes } from './text.js';
 import { triggerBlobDownload } from './download.js';
+import { getSettings, isFormatEnabled } from './settings.js';
+import { openSettingsPanel } from '../ui/settings.js';
 
 let activeSession = null;
 
@@ -136,6 +138,82 @@ function showHtmlResponseError(session, info) {
     title: '需要登录后才能获取附件',
     message: '服务器返回的是登录页或权限提示，而不是附件文件。请先在新标签页打开原链接完成登录，再回到这里点击“登录后重试”。',
     detail: info?.contentType ? `响应类型：${info.contentType}` : '',
+    actions
+  });
+}
+
+function showLargeFileError(session, { sizeBytes, maxFileSizeMB }) {
+  const { modal } = session;
+  modal.setRendererKeyHandler(null);
+  modal.setDownloadState(true, '下载附件');
+  modal.setError({
+    title: '文件过大，已跳过在线预览',
+    message: `该附件大小为 ${formatBytes(sizeBytes)}，超过当前设置的在线预览上限 ${maxFileSizeMB} MB。你仍然可以直接下载，或打开设置调高上限（设为 0 表示不限制）。`,
+    detail: `附件大小：${formatBytes(sizeBytes)} · 当前上限：${maxFileSizeMB} MB`,
+    actions: [
+      {
+        label: '下载附件',
+        kind: 'primary',
+        icon: 'download',
+        onClick: () => downloadSession(session)
+      },
+      {
+        label: '调整预览上限',
+        kind: 'secondary',
+        icon: 'settings',
+        onClick: () => openSettingsPanel({ tab: 'behavior' })
+      },
+      {
+        label: '重试',
+        kind: 'secondary',
+        icon: 'refresh',
+        onClick: () => {
+          loadAttachment(session).catch(() => {});
+        }
+      }
+    ]
+  });
+}
+
+function showFormatDisabledError(session, { ext, format }) {
+  const { modal } = session;
+  modal.setRendererKeyHandler(null);
+  modal.setDownloadState(true, '下载附件');
+  const label = format?.label || (ext ? ext.toUpperCase() : '该类型');
+  const actions = [
+    {
+      label: '下载附件',
+      kind: 'primary',
+      icon: 'download',
+      onClick: () => downloadSession(session)
+    },
+    {
+      label: '打开格式设置',
+      kind: 'secondary',
+      icon: 'settings',
+      onClick: () => openSettingsPanel({ tab: 'formats' })
+    },
+    {
+      label: '重试',
+      kind: 'secondary',
+      icon: 'refresh',
+      onClick: () => {
+        loadAttachment(session).catch(() => {});
+      }
+    }
+  ];
+  if (isHttpUrl(session.attachment.url)) {
+    actions.push({
+      label: '在新标签页打开',
+      kind: 'link',
+      icon: 'external',
+      onClick: () => openExternal(session)
+    });
+  }
+  modal.setError({
+    title: '该文件格式的在线预览已关闭',
+    message: `根据当前设置，「${label}」格式（.${ext}）不会在线预览。你可以直接下载附件，或到格式设置中重新开启此格式。`,
+    detail: `格式开关：.${ext} · 状态：已关闭`,
     actions
   });
 }
@@ -293,8 +371,20 @@ async function loadAttachment(session) {
   modal.setSaveName(saveName);
   modal.setDownloadState(true, '下载附件');
 
+  const liveSettings = getSettings();
+  const maxFileSizeMB = Number(liveSettings.maxFileSizeMB) || 0;
+  if (maxFileSizeMB > 0 && fetched.blob.size > maxFileSizeMB * 1024 * 1024) {
+    showLargeFileError(session, { sizeBytes: fetched.blob.size, maxFileSizeMB });
+    return;
+  }
+
   if (info?.encrypted) {
     showRenderError(session, new Error('该文件已加密或受密码保护，无法在线预览。请下载后使用 Microsoft Office / WPS 输入密码打开。'));
+    return;
+  }
+
+  if (actualExt && !isFormatEnabled(actualExt, liveSettings)) {
+    showFormatDisabledError(session, { ext: actualExt, format: actualFormat });
     return;
   }
 
@@ -339,7 +429,8 @@ async function loadAttachment(session) {
     container: contentEl,
     onDownload: () => downloadSession(session),
     onOpenExternal: () => openExternal(session),
-    canOpenExternal: isHttpUrl(attachment.url)
+    canOpenExternal: isHttpUrl(attachment.url),
+    pdfMode: getSettings().pdfMode
   }));
   const timeoutPromise = new Promise((_, reject) => {
     watchdogId = setTimeout(() => {
@@ -429,10 +520,16 @@ export function openAttachmentPreview(attachment) {
     lastProgressAt: 0
   };
 
+  const settings = getSettings();
   session.modal = new PreviewModal({
+    initialMode: settings.defaultMode,
+    closeOnBackdrop: settings.closeOnBackdrop,
     onClose: () => closeSession(session),
     onDownload: () => downloadSession(session),
-    onOpenExternal: () => openExternal(session)
+    onOpenExternal: () => openExternal(session),
+    onOpenSettings: () => {
+      openSettingsPanel();
+    }
   });
 
   session.modal.setHeaderInfo({

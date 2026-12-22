@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { createMainServer, createCrossServer, listen } from './test-server.mjs';
+import { ALL_FORMAT_EXTS, FORMAT_GROUPS } from '../src/core/settings.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const fixturesDir = join(root, 'tests', 'fixtures');
@@ -35,15 +36,58 @@ async function test(name, fn) {
   }
 }
 
-async function openPage({ viewport = { width: 1440, height: 900 }, url = `${BASE}/page.html`, deviceScaleFactor = 1 } = {}) {
+const gmMockScript = `
+(() => {
+  const PREFIX = '__test_gm_storage__:';
+  const readStore = () => {
+    try { return JSON.parse(localStorage.getItem(PREFIX + 'store') || '{}'); } catch { return {}; }
+  };
+  const writeStore = (store) => {
+    try { localStorage.setItem(PREFIX + 'store', JSON.stringify(store)); } catch {}
+  };
+  window.__gmMenuCommands = [];
+  window.GM_getValue = function (key, defaultValue) {
+    const store = readStore();
+    return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : defaultValue;
+  };
+  window.GM_setValue = function (key, value) {
+    const store = readStore();
+    store[key] = value;
+    writeStore(store);
+  };
+  window.GM_registerMenuCommand = function (name, fn) {
+    window.__gmMenuCommands.push({ name, fn });
+    return window.__gmMenuCommands.length;
+  };
+  window.GM_unregisterMenuCommand = function () {};
+})();
+`;
+
+async function openPage({ viewport = { width: 1440, height: 900 }, url = `${BASE}/page.html`, deviceScaleFactor = 1, initSettings = null, skipUserscript = false } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true, deviceScaleFactor });
+  await context.addInitScript({ content: gmMockScript });
   const page = await context.newPage();
   const logs = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error' || msg.type() === 'warning') logs.push(`[${msg.type()}] ${msg.text()}`);
   });
   page.on('pageerror', (error) => logs.push(`[pageerror] ${error.message}`));
-  await page.addInitScript({ path: userscriptPath });
+  if (initSettings) {
+    await context.addInitScript((settings) => {
+      try {
+        const KEY = '__test_gm_storage__:store';
+        const SEEDED = '__test_gm_seeded__';
+        if (localStorage.getItem(SEEDED)) return; // seed the first document only, so reloads test persistence
+        const store = JSON.parse(localStorage.getItem(KEY) || '{}');
+        store['attachment-preview.settings.v1'] = settings;
+        localStorage.setItem(KEY, JSON.stringify(store));
+        localStorage.setItem(SEEDED, '1');
+      } catch {
+        // ignore
+      }
+    }, initSettings);
+  }
+  if (!skipUserscript) await page.addInitScript({ path: userscriptPath });
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForTimeout(450);
   return { context, page, logs, close: () => context.close() };
@@ -213,6 +257,149 @@ async function pdfInfo(page) {
   `);
 }
 
+async function openSettings(page, { via = 'menu' } = {}) {
+  if (via === 'menu') {
+    await page.evaluate(() => {
+      const list = window.__gmMenuCommands || [];
+      const command = list.find((item) => String(item.name || '').includes('附件预览设置'));
+      if (!command) throw new Error('settings menu command was not registered');
+      command.fn();
+    });
+  }
+  await page.waitForFunction(() => !!document.querySelector('[data-web-attachment-settings]'), null, { timeout: 5000 });
+  await page.waitForTimeout(300);
+}
+
+async function closeSettings(page) {
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('[data-web-attachment-settings]'), null, { timeout: 4000 });
+  await page.waitForTimeout(150);
+}
+
+async function settingsEval(page, body, arg = null) {
+  return page.evaluate(({ source, argValue }) => {
+    const sr = document.querySelector('[data-web-attachment-settings]')?.shadowRoot;
+    if (!sr) return null;
+    const fn = new Function('sr', 'arg', source);
+    return fn(sr, argValue);
+  }, { source: body, argValue: arg });
+}
+
+async function settingsClick(page, selector) {
+  return settingsEval(page, `
+    const el = sr.querySelector(arg);
+    if (!el) throw new Error('Settings element not found: ' + arg);
+    el.click();
+    return true;
+  `, selector);
+}
+
+async function settingsSetValue(page, selector, value, eventType = 'change') {
+  return settingsEval(page, `
+    const el = sr.querySelector(arg.selector);
+    if (!el) throw new Error('Settings element not found: ' + arg.selector);
+    el.focus();
+    el.value = arg.value;
+    el.dispatchEvent(new Event(arg.eventType, { bubbles: true }));
+    return el.value;
+  `, { selector, value, eventType });
+}
+
+async function getSettingsState(page) {
+  return page.evaluate(() => {
+    const host = document.querySelector('[data-web-attachment-settings]');
+    if (!host) return null;
+    const sr = host.shadowRoot;
+    const q = (s) => sr.querySelector(s);
+    const qa = (s) => [...sr.querySelectorAll(s)];
+    const activeAttr = (sel, attr) => qa(sel).find((el) => el.getAttribute('aria-checked') === 'true')?.getAttribute(attr) || '';
+    const dialog = q('.set-dialog');
+    const r = dialog.getBoundingClientRect();
+    const main = q('[data-set-main]');
+    return {
+      tab: q('.set-root')?.dataset.setTab || '',
+      enabled: q('[data-set-enabled]')?.getAttribute('aria-checked') || '',
+      domainMode: activeAttr('[data-set-domain-mode]', 'data-set-domain-mode'),
+      hostStatus: q('[data-set-host-status]')?.textContent || '',
+      hostStatusOff: q('[data-set-host-status]')?.classList.contains('is-off') ?? false,
+      domainEditorHidden: q('[data-set-domain-editor]')?.hidden ?? false,
+      domainAllNoteHidden: q('[data-set-domain-all-note]')?.hidden ?? false,
+      domainLabel: q('[data-set-domain-label]')?.textContent || '',
+      domainCount: q('[data-set-domain-count]')?.textContent || '',
+      domainChips: qa('[data-set-domain-chips] [data-set-domain-chip]').map((el) => el.dataset.setDomainChip),
+      domainPlaceholder: q('[data-set-domain-input]')?.placeholder || '',
+      domainEmptyVisible: !!q('[data-set-domain-empty]'),
+      quickWildcardHidden: q('[data-set-add-wildcard]')?.hidden ?? true,
+      quickWildcardRule: q('[data-set-add-wildcard]')?.dataset.rule || '',
+      quickWildcardLabel: q('[data-set-add-wildcard]')?.textContent.trim() || '',
+      quickCurrentHidden: q('[data-set-add-current]')?.hidden ?? true,
+      quickCurrentRule: q('[data-set-add-current]')?.dataset.rule || '',
+      quickCurrentLabel: q('[data-set-add-current]')?.textContent.trim() || '',
+      pausedVisible: !q('[data-set-paused]')?.hidden,
+      enabledCount: q('[data-set-enabled-count]')?.textContent || '',
+      totalCount: q('[data-set-total-count]')?.textContent || '',
+      enabledIsZero: q('[data-set-enabled-count]')?.classList.contains('is-zero') ?? false,
+      meterWidth: q('[data-set-format-meter]')?.style.width || '',
+      groupStates: Object.fromEntries(qa('[data-set-format-group]').map((el) => [el.dataset.setFormatGroup, el.getAttribute('aria-checked')])),
+      groupCounts: Object.fromEntries(qa('[data-set-group-count]').map((el) => [el.dataset.setGroupCount, el.textContent])),
+      pressedFormats: qa('[data-set-format][aria-pressed="true"]').map((el) => el.dataset.setFormat),
+      unpressedFormats: qa('[data-set-format][aria-pressed="false"]').map((el) => el.dataset.setFormat),
+      defaultMode: activeAttr('[data-set-default-mode]', 'data-set-default-mode'),
+      pdfMode: activeAttr('[data-set-pdf-mode]', 'data-set-pdf-mode'),
+      closeBackdrop: q('[data-set-close-backdrop]')?.getAttribute('aria-checked') || '',
+      maxSize: q('[data-set-max-size]')?.value || '',
+      activePreset: q('[data-set-max-preset].is-active')?.dataset.setMaxPreset || '',
+      summary: Object.fromEntries(qa('[data-set-summary]').map((el) => [el.dataset.setSummary, el.textContent])),
+      saveText: q('[data-set-save-text]')?.textContent || '',
+      backend: q('[data-set-backend]')?.textContent || '',
+      navTabs: qa('[data-set-tab-btn]').map((el) => ({
+        tab: el.dataset.setTabBtn,
+        active: el.classList.contains('is-active'),
+        selected: el.getAttribute('aria-selected')
+      })),
+      panelsVisible: qa('[data-set-panel]').filter((el) => !el.hidden).map((el) => el.dataset.setPanel),
+      visibleFormatCards: qa('[data-set-format-card]').filter((el) => el.getClientRects().length > 0).length,
+      visibleFormatChips: qa('[data-set-format]').filter((el) => el.getClientRects().length > 0).length,
+      jsonValue: q('[data-set-json]')?.value || '',
+      importError: q('[data-set-import-error]')?.hidden ? '' : q('[data-set-import-error]')?.textContent.trim() || '',
+      toast: q('[data-set-toast]')?.classList.contains('is-show') ? q('[data-set-toast]')?.textContent.trim() : '',
+      resetArmed: q('[data-set-reset]')?.classList.contains('is-armed') ?? false,
+      resetLabel: q('[data-set-reset]')?.textContent.trim() || '',
+      dialogRect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) },
+      style: {
+        radius: getComputedStyle(dialog).borderRadius,
+        bg: getComputedStyle(dialog).backgroundColor,
+        adopted: sr.adoptedStyleSheets?.length || 0
+      },
+      overflow: document.documentElement.style.overflow,
+      mainOverflowX: main ? main.scrollWidth - main.clientWidth : 0,
+      dialogOverflowX: dialog.scrollWidth - dialog.clientWidth
+    };
+  });
+}
+
+async function readStoredSettings(page) {
+  return page.evaluate(() => {
+    try {
+      const store = JSON.parse(localStorage.getItem('__test_gm_storage__:store') || '{}');
+      return store['attachment-preview.settings.v1'] || null;
+    } catch {
+      return null;
+    }
+  });
+}
+
+async function injectNativeAnchor(page, { id = 'native-probe', href = '/about.html', text = '测试附件.pdf' } = {}) {
+  await page.evaluate(({ id, href, text }) => {
+    const anchor = document.createElement('a');
+    anchor.id = id;
+    anchor.href = href;
+    anchor.textContent = text;
+    anchor.style.cssText = 'display:block;margin:16px;font-size:16px';
+    document.body.appendChild(anchor);
+  }, { id, href, text });
+}
+
 // ---------------------------------------------------------------------------
 console.log('\n[1] Userscript packaging');
 
@@ -221,9 +408,13 @@ await test('metadata is valid for Tampermonkey / ScriptCat and bundle is self-co
   assert.ok(code.startsWith('// ==UserScript=='), 'metadata header missing');
   for (const line of [
     '// @name         网页附件弹窗预览',
+    '// @version      1.0.2',
     '// @match        *://*/*',
     '// @run-at       document-idle',
     '// @grant        GM_xmlhttpRequest',
+    '// @grant        GM_getValue',
+    '// @grant        GM_setValue',
+    '// @grant        GM_registerMenuCommand',
     '// @connect      *',
     '// ==/UserScript=='
   ]) {
@@ -232,7 +423,7 @@ await test('metadata is valid for Tampermonkey / ScriptCat and bundle is self-co
   assert.ok(!/^\/\/ @require/m.test(code), 'userscript should not depend on @require CDNs');
   assert.ok(!code.includes('cdn.jsdelivr.net'), 'no runtime CDN dependency expected');
   const bytes = Buffer.byteLength(code);
-  assert.ok(bytes > 1_500_000 && bytes < 6_500_000, `unexpected bundle size ${bytes}`);
+  assert.ok(bytes > 1_500_000 && bytes < 7_000_000, `unexpected bundle size ${bytes}`);
 });
 
 // ---------------------------------------------------------------------------
@@ -1621,6 +1812,1503 @@ await test('390px viewport keeps dialog inside screen, toggle reaches fullscreen
   const slide = await shadowEval(page, "const c = sr.querySelector('.ap-pptxjs-mount').getBoundingClientRect(); const d = sr.querySelector('.ap-dialog').getBoundingClientRect(); return { cw: c.width, ch: c.height, dw: d.width };");
   assert.ok(slide.cw > 200 && slide.cw < slide.dw, `slide should fit inside mobile dialog: ${slide.cw} / ${slide.dw}`);
   await closeModal(page);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------------------
+console.log('\n[12] Settings panel: menu entry, domains, formats and behavior');
+
+await test('ScriptCat / Tampermonkey menu opens settings with categorized tabs, live defaults and focus trap', async () => {
+  const ctx = await openPage();
+  const { page } = ctx;
+  const commands = await page.evaluate(() => (window.__gmMenuCommands || []).map((item) => item.name));
+  assert.ok(commands.some((name) => name.includes('附件预览设置')), `menu command missing: ${commands.join(', ')}`);
+
+  await openSettings(page);
+  let st = await getSettingsState(page);
+  assert.equal(st.tab, 'general');
+  assert.deepEqual(st.dialogRect, { x: 240, y: 100, w: 960, h: 700 });
+  assert.equal(st.style.radius, '20px');
+  assert.equal(st.style.bg, 'rgb(255, 255, 255)');
+  assert.ok(st.style.adopted >= 1);
+  assert.equal(st.overflow, 'hidden');
+  assert.equal(st.backend, '脚本管理器存储');
+  assert.equal(st.enabled, 'true');
+  assert.equal(st.pausedVisible, false);
+  assert.equal(st.domainMode, 'all');
+  assert.equal(st.domainEditorHidden, true);
+  assert.equal(st.domainAllNoteHidden, false);
+  assert.ok(st.hostStatus.includes('127.0.0.1') && st.hostStatus.includes('已生效'), st.hostStatus);
+  assert.equal(st.hostStatusOff, false);
+  assert.deepEqual(st.navTabs.map((item) => item.tab), ['general', 'formats', 'behavior', 'config']);
+  assert.deepEqual(st.navTabs.map((item) => item.active), [true, false, false, false]);
+
+  await settingsClick(page, '[data-set-tab-btn="formats"]');
+  await page.waitForTimeout(220);
+  st = await getSettingsState(page);
+  assert.equal(st.tab, 'formats');
+  assert.deepEqual(st.panelsVisible, ['formats']);
+  assert.equal(Object.keys(st.groupStates).length, 11);
+  assert.equal(st.enabledCount, '108');
+  assert.equal(st.totalCount, '108');
+  assert.equal(st.meterWidth, '100%');
+  assert.equal(st.visibleFormatCards, 11);
+  assert.equal(st.visibleFormatChips, 108);
+  assert.ok(Object.values(st.groupStates).every((value) => value === 'true'));
+  assert.equal(st.pressedFormats.length, 108);
+  assert.equal(st.unpressedFormats.length, 0);
+  assert.equal(st.groupCounts.pdf, '1/1');
+  assert.equal(st.groupCounts.word, '9/9');
+  assert.equal(st.groupCounts.excel, '11/11');
+  assert.equal(st.groupCounts.ppt, '11/11');
+  assert.equal(st.groupCounts.text, '15/15');
+  assert.equal(st.groupCounts.frontend, '13/13');
+  assert.equal(st.groupCounts.code, '25/25');
+  assert.equal(st.groupCounts.image, '8/8');
+  assert.equal(st.groupCounts.design, '4/4');
+  assert.equal(st.groupCounts.cad, '3/3');
+  assert.equal(st.groupCounts.archive, '8/8');
+
+  await settingsClick(page, '[data-set-tab-btn="behavior"]');
+  await page.waitForTimeout(180);
+  st = await getSettingsState(page);
+  assert.equal(st.tab, 'behavior');
+  assert.deepEqual(st.panelsVisible, ['behavior']);
+  assert.equal(st.defaultMode, 'fixed');
+  assert.equal(st.pdfMode, 'continuous');
+  assert.equal(st.closeBackdrop, 'true');
+  assert.equal(st.maxSize, '0');
+  assert.equal(st.activePreset, '0');
+
+  await settingsClick(page, '[data-set-tab-btn="config"]');
+  await page.waitForTimeout(180);
+  st = await getSettingsState(page);
+  assert.equal(st.tab, 'config');
+  assert.deepEqual(st.summary, {
+    enabled: '已启用',
+    domain: '全部域名',
+    formats: '108 / 108 种',
+    window: '居中弹窗',
+    pdf: '连续多页',
+    maxSize: '不限制'
+  });
+
+  // Arrow keys move between tabs when a tab is focused.
+  await settingsEval(page, "sr.querySelector('[data-set-tab-btn=\"config\"]').focus(); return true;");
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(180);
+  st = await getSettingsState(page);
+  assert.equal(st.tab, 'behavior');
+  assert.deepEqual(st.panelsVisible, ['behavior']);
+
+  // Focus trap wraps from the last control in the active panel back to the first header control.
+  await settingsClick(page, '[data-set-tab-btn="config"]');
+  await page.waitForTimeout(180);
+  await settingsEval(page, `
+    const list = [...sr.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled])')]
+      .filter((el) => !el.closest('[hidden]') && el.getClientRects().length > 0);
+    list[list.length - 1].focus();
+    return true;
+  `);
+  await page.keyboard.press('Tab');
+  const wrapped = await settingsEval(page, "return { inside: sr.querySelector('.set-dialog').contains(sr.activeElement), label: sr.activeElement?.getAttribute('aria-label') || '' };");
+  assert.equal(wrapped.inside, true);
+  assert.equal(wrapped.label, '关闭设置');
+
+  await closeSettings(page);
+  const after = await page.evaluate(() => ({
+    settings: !!document.querySelector('[data-web-attachment-settings]'),
+    preview: !!document.querySelector('[data-web-attachment-preview]'),
+    overflow: document.documentElement.style.overflow
+  }));
+  assert.deepEqual(after, { settings: false, preview: false, overflow: '' });
+  await ctx.close();
+});
+
+await test('domain whitelist and blacklist settings: input validation, chips, host status and native fallback', async () => {
+  const ctx = await openPage();
+  const { page } = ctx;
+  await openSettings(page);
+  await settingsClick(page, '[data-set-domain-mode="whitelist"]');
+  await page.waitForTimeout(200);
+  let st = await getSettingsState(page);
+  assert.equal(st.domainMode, 'whitelist');
+  assert.equal(st.domainEditorHidden, false);
+  assert.equal(st.domainAllNoteHidden, true);
+  assert.equal(st.domainLabel, '白名单域名');
+  assert.equal(st.domainEmptyVisible, true);
+  assert.equal(st.hostStatusOff, true);
+  assert.ok(st.hostStatus.includes('未生效（不在白名单）'), st.hostStatus);
+
+  await settingsSetValue(page, '[data-set-domain-input]', 'bad!token', 'input');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(220);
+  st = await getSettingsState(page);
+  assert.deepEqual(st.domainChips, []);
+  assert.ok(st.toast.includes('未识别到有效域名'), st.toast);
+
+  await settingsSetValue(
+    page,
+    '[data-set-domain-input]',
+    'http://127.0.0.1:8080/abc\nhttps://Sub.Example.com/path, *.SZ.gov.cn 127.0.0.1',
+    'input'
+  );
+  await settingsClick(page, '[data-set-domain-add]');
+  await page.waitForTimeout(220);
+  st = await getSettingsState(page);
+  assert.deepEqual(st.domainChips, ['127.0.0.1', 'sub.example.com', '*.sz.gov.cn']);
+  assert.equal(st.domainCount, '3 个域名');
+  assert.equal(st.hostStatusOff, false);
+  assert.ok(st.hostStatus.includes('已生效（命中白名单）'), st.hostStatus);
+  let stored = await readStoredSettings(page);
+  assert.deepEqual(stored.whitelist, ['127.0.0.1', 'sub.example.com', '*.sz.gov.cn']);
+  assert.deepEqual(stored.blacklist, []);
+  assert.equal(stored.domainMode, 'whitelist');
+
+  await settingsClick(page, '[data-set-domain-remove="sub.example.com"]');
+  await page.waitForTimeout(200);
+  st = await getSettingsState(page);
+  assert.deepEqual(st.domainChips, ['127.0.0.1', '*.sz.gov.cn']);
+  assert.ok(st.toast.includes('已移除域名'), st.toast);
+  stored = await readStoredSettings(page);
+  assert.deepEqual(stored.whitelist, ['127.0.0.1', '*.sz.gov.cn']);
+
+  await closeSettings(page);
+  const preview = await openLink(page, '#pdf-title-noext');
+  assert.equal(preview.state, 'content', 'whitelisted host should still intercept attachments');
+  await closeModal(page);
+
+  await openSettings(page);
+  await settingsClick(page, '[data-set-domain-mode="blacklist"]');
+  await page.waitForTimeout(200);
+  st = await getSettingsState(page);
+  assert.equal(st.domainMode, 'blacklist');
+  assert.equal(st.domainLabel, '黑名单域名');
+  assert.equal(st.domainEmptyVisible, true, 'blacklist list must stay separate from whitelist');
+  assert.equal(st.hostStatusOff, false);
+  assert.ok(st.hostStatus.includes('已生效（黑名单外）'), st.hostStatus);
+
+  await settingsSetValue(page, '[data-set-domain-input]', '127.0.0.1', 'input');
+  await settingsClick(page, '[data-set-domain-add]');
+  await page.waitForTimeout(200);
+  st = await getSettingsState(page);
+  assert.deepEqual(st.domainChips, ['127.0.0.1']);
+  assert.equal(st.hostStatusOff, true);
+  assert.ok(st.hostStatus.includes('未生效（命中黑名单）'), st.hostStatus);
+  stored = await readStoredSettings(page);
+  assert.deepEqual(stored.whitelist, ['127.0.0.1', '*.sz.gov.cn']);
+  assert.deepEqual(stored.blacklist, ['127.0.0.1']);
+  await closeSettings(page);
+
+  await injectNativeAnchor(page, { id: 'blocked-probe', href: '/about.html', text: '黑名单拦截测试.pdf' });
+  await page.click('#blocked-probe');
+  await page.waitForURL('**/about.html', { timeout: 5000 });
+  const hosts = await page.evaluate(() => ({
+    preview: !!document.querySelector('[data-web-attachment-preview]'),
+    settings: !!document.querySelector('[data-web-attachment-settings]')
+  }));
+  assert.deepEqual(hosts, { preview: false, settings: false }, 'blacklisted host must use native browser click');
+  await ctx.close();
+});
+
+await test('master switch pauses interception and format categories toggle individually, in groups and all at once', async () => {
+  const paused = await openPage({ initSettings: { enabled: false } });
+  await openSettings(paused.page);
+  let pst = await getSettingsState(paused.page);
+  assert.equal(pst.enabled, 'false');
+  assert.equal(pst.pausedVisible, true);
+  assert.equal(pst.hostStatusOff, true);
+  assert.ok(pst.hostStatus.includes('未生效（已暂停）'), pst.hostStatus);
+  await settingsClick(paused.page, '[data-set-enabled]');
+  await paused.page.waitForTimeout(200);
+  pst = await getSettingsState(paused.page);
+  assert.equal(pst.enabled, 'true');
+  assert.equal(pst.pausedVisible, false);
+  assert.equal(pst.hostStatusOff, false);
+  assert.ok(pst.hostStatus.includes('已生效'));
+  assert.equal((await readStoredSettings(paused.page)).enabled, true);
+  await settingsClick(paused.page, '[data-set-enabled]');
+  await paused.page.waitForTimeout(200);
+  pst = await getSettingsState(paused.page);
+  assert.equal(pst.enabled, 'false');
+  await closeSettings(paused.page);
+  await injectNativeAnchor(paused.page, { id: 'paused-probe', href: '/about.html', text: '暂停测试.pdf' });
+  await paused.page.click('#paused-probe');
+  await paused.page.waitForURL('**/about.html', { timeout: 5000 });
+  assert.equal(await paused.page.evaluate(() => !!document.querySelector('[data-web-attachment-preview]')), false);
+  await paused.close();
+
+  const ctx = await openPage();
+  const { page } = ctx;
+  await openSettings(page);
+  await settingsClick(page, '[data-set-tab-btn="formats"]');
+  await page.waitForTimeout(200);
+
+  await settingsClick(page, '[data-set-format="pdf"]');
+  await page.waitForTimeout(150);
+  let st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '107');
+  assert.equal(st.groupStates.pdf, 'false');
+  assert.deepEqual(st.unpressedFormats, ['pdf']);
+
+  await settingsClick(page, '[data-set-format-group="pdf"]');
+  await page.waitForTimeout(150);
+  st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '108');
+  assert.equal(st.groupStates.pdf, 'true');
+
+  await settingsClick(page, '[data-set-format-group="ppt"]');
+  await page.waitForTimeout(150);
+  st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '97');
+  assert.equal(st.groupStates.ppt, 'false');
+  assert.equal(st.groupCounts.ppt, '0/11');
+  const pptExts = ['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm', 'ppt', 'pps', 'pot', 'dps', 'dpt'];
+  assert.ok(pptExts.every((ext) => st.unpressedFormats.includes(ext)));
+
+  await settingsClick(page, '[data-set-format="pptx"]');
+  await page.waitForTimeout(150);
+  st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '98');
+  assert.equal(st.groupStates.ppt, 'mixed');
+  assert.equal(st.groupCounts.ppt, '1/11');
+
+  await settingsClick(page, '[data-set-format-group="ppt"]');
+  await page.waitForTimeout(150);
+  st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '108');
+  assert.equal(st.groupStates.ppt, 'true');
+
+  await settingsClick(page, '[data-set-all-formats="off"]');
+  await page.waitForTimeout(170);
+  st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '0');
+  assert.equal(st.enabledIsZero, true);
+  assert.equal(st.meterWidth, '0%');
+  assert.ok(Object.values(st.groupStates).every((value) => value === 'false'));
+  assert.equal(st.pressedFormats.length, 0);
+  assert.equal(st.unpressedFormats.length, 108);
+
+  await settingsClick(page, '[data-set-all-formats="on"]');
+  await page.waitForTimeout(170);
+  st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '108');
+  assert.equal(st.meterWidth, '100%');
+
+  await settingsClick(page, '[data-set-format="docx"]');
+  await page.waitForTimeout(160);
+  st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '107');
+  assert.equal(st.groupStates.word, 'mixed');
+  assert.deepEqual(st.unpressedFormats, ['docx']);
+  await closeSettings(page);
+
+  const stored = await readStoredSettings(page);
+  assert.equal(stored.formats.docx, false);
+  assert.equal(stored.formats.pdf, true);
+
+  const pdf = await openLink(page, '#pdf-title-noext');
+  assert.equal(pdf.state, 'content', 'formats that stay enabled should still preview');
+  await closeModal(page);
+
+  await injectNativeAnchor(page, { id: 'docx-native', href: '/about.html', text: '被禁用格式.docx' });
+  await page.click('#docx-native');
+  await page.waitForURL('**/about.html', { timeout: 5000 });
+  assert.equal(await page.evaluate(() => !!document.querySelector('[data-web-attachment-preview]')), false, 'disabled docx should use native browser click');
+  await ctx.close();
+});
+
+await test('behavior defaults apply to new previews: fullscreen, single-page PDF and backdrop click option', async () => {
+  const ctx = await openPage({ initSettings: { enabled: true, defaultMode: 'fullscreen', pdfMode: 'single', closeOnBackdrop: false } });
+  const { page } = ctx;
+  await openSettings(page);
+  await settingsClick(page, '[data-set-tab-btn="behavior"]');
+  await page.waitForTimeout(200);
+  let st = await getSettingsState(page);
+  assert.equal(st.defaultMode, 'fullscreen');
+  assert.equal(st.pdfMode, 'single');
+  assert.equal(st.closeBackdrop, 'false');
+  assert.equal(st.maxSize, '0');
+
+  await settingsClick(page, '[data-set-max-preset="100"]');
+  await page.waitForTimeout(160);
+  st = await getSettingsState(page);
+  assert.equal(st.maxSize, '100');
+  assert.equal(st.activePreset, '100');
+  await settingsSetValue(page, '[data-set-max-size]', '25', 'change');
+  await page.waitForTimeout(160);
+  st = await getSettingsState(page);
+  assert.equal(st.maxSize, '25');
+  assert.equal(st.activePreset, '');
+  await settingsSetValue(page, '[data-set-max-size]', '0', 'change');
+  await page.waitForTimeout(160);
+  st = await getSettingsState(page);
+  assert.equal(st.maxSize, '0');
+  assert.equal(st.activePreset, '0');
+  await closeSettings(page);
+
+  await page.click('#pdf-title-noext');
+  await page.waitForFunction(() => document.querySelector('[data-web-attachment-preview]')?.shadowRoot?.querySelector('.ap-root')?.dataset.state === 'content', null, { timeout: 15000 });
+  await page.waitForTimeout(750);
+  let ps = await getState(page);
+  assert.equal(ps.state, 'content');
+  assert.equal(ps.mode, 'fullscreen');
+  assert.equal(ps.modeLabel, '退出全屏');
+  assert.deepEqual(
+    { x: Math.round(ps.dialogRect.x), y: Math.round(ps.dialogRect.y), w: Math.round(ps.dialogRect.w), h: Math.round(ps.dialogRect.h) },
+    { x: 0, y: 0, w: 1440, h: 900 }
+  );
+
+  let info = await pdfInfo(page);
+  assert.equal(info.mode, 'single', 'PDF should open in single-page mode when configured');
+  assert.equal(info.activeSeg, '单页');
+  assert.deepEqual(info.displays, ['block', 'none']);
+  assert.deepEqual(info.current, [true, false]);
+  assert.equal(info.rendered[0], true);
+  assert.equal(info.input, '1');
+  const cover = await countCanvasPixels(page, 'cover', 0);
+  assert.ok(cover.count > 500, `first page should be painted in single mode, got ${cover.count}`);
+
+  await shadowEval(page, "sr.querySelector('.ap-dialog').focus(); return true;");
+  await page.keyboard.press('ArrowRight');
+  await waitPdfInput(page, '2');
+  await page.waitForTimeout(650);
+  info = await pdfInfo(page);
+  assert.equal(info.mode, 'single');
+  assert.deepEqual(info.displays, ['none', 'block']);
+  assert.deepEqual(info.current, [false, true]);
+  assert.equal(info.rendered[1], true);
+
+  await shadowEval(page, "sr.querySelector('[data-ap-mode-btn]').click(); return true;");
+  await page.waitForTimeout(450);
+  ps = await getState(page);
+  assert.equal(ps.mode, 'fixed');
+  await page.mouse.click(20, 20);
+  await page.waitForTimeout(280);
+  assert.equal(
+    await page.evaluate(() => !!document.querySelector('[data-web-attachment-preview]')),
+    true,
+    'clicking the backdrop must not close when closeOnBackdrop is disabled'
+  );
+  await closeModal(page);
+  await ctx.close();
+
+  const ctx2 = await openPage();
+  await ctx2.page.click('#pdf-title-noext');
+  await ctx2.page.waitForFunction(() => document.querySelector('[data-web-attachment-preview]')?.shadowRoot?.querySelector('.ap-root')?.dataset.state === 'content', null, { timeout: 15000 });
+  await ctx2.page.waitForTimeout(650);
+  await ctx2.page.mouse.click(20, 20);
+  await ctx2.page.waitForFunction(() => !document.querySelector('[data-web-attachment-preview]'), null, { timeout: 3000 });
+  assert.equal(await ctx2.page.evaluate(() => !!document.querySelector('[data-web-attachment-preview]')), false, 'backdrop click should close by default');
+  await ctx2.close();
+});
+
+await test('large-file limit shows error with download and settings shortcut; retry succeeds after raising the limit', async () => {
+  const ctx = await openPage({ initSettings: { maxFileSizeMB: 0.1 } });
+  const { page } = ctx;
+  await page.click('#pptx-sample');
+  await page.waitForFunction(() => document.querySelector('[data-web-attachment-preview]')?.shadowRoot?.querySelector('.ap-root')?.dataset.state === 'error', null, { timeout: 15000 });
+  await page.waitForTimeout(220);
+  let st = await getState(page);
+  assert.equal(st.state, 'error');
+  assert.equal(st.errorTitle, '文件过大，已跳过在线预览');
+  assert.ok(st.errorMessage.includes('0.1 MB') && st.errorMessage.includes('超过'), st.errorMessage);
+  assert.deepEqual(st.errorActions, ['下载附件', '调整预览上限', '重试']);
+  assert.equal(st.downloadDisabled, false);
+  assert.equal(st.title, '2026 年度产品规划.pptx');
+  assert.equal(st.saveName, '2026 年度产品规划.pptx');
+  const dl = await clickDownloadAndRead(page);
+  assert.equal(dl.suggested, '2026 年度产品规划.pptx');
+  assert.ok(dl.bytes.equals(fixture('sample.pptx')));
+
+  await shadowEval(page, `
+    const btn = [...sr.querySelectorAll('[data-ap-error-actions] button')].find((b) => b.textContent.includes('调整预览上限'));
+    btn.click();
+    return true;
+  `);
+  await page.waitForFunction(() => !!document.querySelector('[data-web-attachment-settings]'), null, { timeout: 5000 });
+  await page.waitForTimeout(320);
+  let ss = await getSettingsState(page);
+  assert.equal(ss.tab, 'behavior');
+  assert.equal(ss.maxSize, '0.1');
+
+  await settingsSetValue(page, '[data-set-max-size]', '5', 'input');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(220);
+  ss = await getSettingsState(page);
+  assert.equal(ss.maxSize, '5');
+  assert.equal((await readStoredSettings(page)).maxFileSizeMB, 5);
+
+  await closeSettings(page);
+  st = await getState(page);
+  assert.equal(st.state, 'error', 'closing settings with Escape must keep the preview modal open');
+  assert.equal(st.errorTitle, '文件过大，已跳过在线预览');
+
+  await shadowEval(page, `
+    const btn = [...sr.querySelectorAll('[data-ap-error-actions] button')].find((b) => b.textContent.trim() === '重试');
+    btn.click();
+    return true;
+  `);
+  await page.waitForFunction(() => document.querySelector('[data-web-attachment-preview]')?.shadowRoot?.querySelector('.ap-root')?.dataset.state === 'content', null, { timeout: 25000 });
+  await page.waitForTimeout(750);
+  st = await getState(page);
+  assert.equal(st.state, 'content');
+  assert.equal(st.hasPptx, true);
+  await closeModal(page);
+  await ctx.close();
+});
+
+await test('disabled sniffed format shows format notice; enabling it from settings and retrying previews normally', async () => {
+  const ctx = await openPage({ initSettings: { formats: { txt: false } } });
+  const { page } = ctx;
+  await page.click('#txt-link');
+  await page.waitForFunction(() => document.querySelector('[data-web-attachment-preview]')?.shadowRoot?.querySelector('.ap-root')?.dataset.state === 'error', null, { timeout: 15000 });
+  await page.waitForTimeout(220);
+  let st = await getState(page);
+  assert.equal(st.state, 'error');
+  assert.equal(st.errorTitle, '该文件格式的在线预览已关闭');
+  assert.ok(st.errorMessage.includes('文本文件') && st.errorMessage.includes('.txt'), st.errorMessage);
+  assert.deepEqual(st.errorActions, ['下载附件', '打开格式设置', '重试', '在新标签页打开']);
+  assert.equal(st.downloadDisabled, false);
+  assert.equal(st.title, '会议纪要.txt');
+  assert.equal(st.saveName, '会议纪要.txt');
+  const dl = await clickDownloadAndRead(page);
+  assert.equal(dl.suggested, '会议纪要.txt');
+  assert.ok(dl.bytes.equals(fixture('notes.txt')));
+
+  await shadowEval(page, `
+    const btn = [...sr.querySelectorAll('[data-ap-error-actions] button')].find((b) => b.textContent.includes('打开格式设置'));
+    btn.click();
+    return true;
+  `);
+  await page.waitForFunction(() => !!document.querySelector('[data-web-attachment-settings]'), null, { timeout: 5000 });
+  await page.waitForTimeout(320);
+  let ss = await getSettingsState(page);
+  assert.equal(ss.tab, 'formats');
+  assert.equal(ss.enabledCount, '107');
+  assert.deepEqual(ss.unpressedFormats, ['txt']);
+
+  await settingsClick(page, '[data-set-format="txt"]');
+  await page.waitForTimeout(180);
+  ss = await getSettingsState(page);
+  assert.equal(ss.enabledCount, '108');
+  assert.deepEqual(ss.unpressedFormats, []);
+  await closeSettings(page);
+
+  st = await getState(page);
+  assert.equal(st.state, 'error');
+  await shadowEval(page, `
+    const btn = [...sr.querySelectorAll('[data-ap-error-actions] button')].find((b) => b.textContent.trim() === '重试');
+    btn.click();
+    return true;
+  `);
+  await page.waitForFunction(() => document.querySelector('[data-web-attachment-preview]')?.shadowRoot?.querySelector('.ap-root')?.dataset.state === 'content', null, { timeout: 12000 });
+  await page.waitForTimeout(300);
+  st = await getState(page);
+  assert.equal(st.state, 'content');
+  assert.equal(st.hasText, true);
+  const text = await shadowEval(page, "return sr.querySelector('.ap-text-pre')?.textContent || '';");
+  assert.ok(text.length > 0);
+  await closeModal(page);
+  await ctx.close();
+});
+
+console.log('\n[13] Settings JSON import/export, persistence and reset');
+
+await test('export JSON file/copy, paste import, validation errors, file import, reload persistence and two-step reset', async () => {
+  const seed = {
+    enabled: false,
+    domainMode: 'whitelist',
+    whitelist: ['example.com', '*.sz.gov.cn'],
+    blacklist: ['blocked.example'],
+    formats: { pdf: false, docx: false },
+    defaultMode: 'fullscreen',
+    pdfMode: 'single',
+    maxFileSizeMB: 50,
+    closeOnBackdrop: false
+  };
+  const ctx = await openPage({ initSettings: seed });
+  const { page } = ctx;
+  await openSettings(page);
+  let st = await getSettingsState(page);
+  assert.equal(st.enabled, 'false');
+  assert.equal(st.pausedVisible, true);
+  assert.equal(st.domainMode, 'whitelist');
+  assert.deepEqual(st.domainChips, ['example.com', '*.sz.gov.cn']);
+  assert.equal(st.hostStatusOff, true);
+  assert.ok(st.hostStatus.includes('未生效（已暂停）'), st.hostStatus);
+
+  await settingsClick(page, '[data-set-tab-btn="formats"]');
+  await page.waitForTimeout(170);
+  st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '106');
+  assert.deepEqual([...st.unpressedFormats].sort(), ['docx', 'pdf']);
+
+  await settingsClick(page, '[data-set-tab-btn="behavior"]');
+  await page.waitForTimeout(170);
+  st = await getSettingsState(page);
+  assert.equal(st.defaultMode, 'fullscreen');
+  assert.equal(st.pdfMode, 'single');
+  assert.equal(st.closeBackdrop, 'false');
+  assert.equal(st.maxSize, '50');
+  assert.equal(st.activePreset, '50');
+
+  await settingsClick(page, '[data-set-tab-btn="config"]');
+  await page.waitForTimeout(170);
+  st = await getSettingsState(page);
+  assert.deepEqual(st.summary, {
+    enabled: '已暂停',
+    domain: '白名单（2 个）',
+    formats: '106 / 108 种',
+    window: '全屏弹窗',
+    pdf: '单页模式',
+    maxSize: '50 MB'
+  });
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 10000 });
+  await settingsClick(page, '[data-set-export-file]');
+  const download = await downloadPromise;
+  assert.equal(download.suggestedFilename(), 'attachment-preview-settings.json');
+  const exported = JSON.parse(readFileSync(await download.path(), 'utf8'));
+  assert.equal(exported.app, 'web-attachment-preview');
+  assert.equal(exported.schemaVersion, 1);
+  assert.ok(!Number.isNaN(Date.parse(exported.exportedAt)));
+  assert.equal(exported.settings.enabled, false);
+  assert.equal(exported.settings.domainMode, 'whitelist');
+  assert.deepEqual(exported.settings.whitelist, ['example.com', '*.sz.gov.cn']);
+  assert.deepEqual(exported.settings.blacklist, ['blocked.example']);
+  assert.equal(exported.settings.formats.pdf, false);
+  assert.equal(exported.settings.formats.docx, false);
+  assert.equal(exported.settings.formats.xlsx, true);
+  assert.equal(exported.settings.defaultMode, 'fullscreen');
+  assert.equal(exported.settings.pdfMode, 'single');
+  assert.equal(exported.settings.maxFileSizeMB, 50);
+  assert.equal(exported.settings.closeOnBackdrop, false);
+
+  await ctx.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await settingsClick(page, '[data-set-copy-json]');
+  await page.waitForTimeout(280);
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+  const copied = JSON.parse(clipboard);
+  assert.equal(copied.app, 'web-attachment-preview');
+  assert.equal(copied.settings.defaultMode, 'fullscreen');
+  st = await getSettingsState(page);
+  assert.ok(st.toast.includes('已复制配置 JSON'), st.toast);
+
+  const imported = {
+    enabled: true,
+    domainMode: 'blacklist',
+    whitelist: ['keep.example'],
+    blacklist: ['blocked.example'],
+    formats: { docx: false, txt: false },
+    defaultMode: 'fixed',
+    pdfMode: 'continuous',
+    maxFileSizeMB: 0,
+    closeOnBackdrop: true
+  };
+  await settingsSetValue(
+    page,
+    '[data-set-json]',
+    JSON.stringify({ app: 'web-attachment-preview', schemaVersion: 1, exportedAt: new Date().toISOString(), settings: imported }),
+    'input'
+  );
+  await settingsClick(page, '[data-set-apply-json]');
+  await page.waitForTimeout(260);
+  st = await getSettingsState(page);
+  assert.equal(st.jsonValue, '');
+  assert.equal(st.toast, '粘贴的配置已应用');
+  assert.deepEqual(st.summary, {
+    enabled: '已启用',
+    domain: '黑名单（1 个）',
+    formats: '106 / 108 种',
+    window: '居中弹窗',
+    pdf: '连续多页',
+    maxSize: '不限制'
+  });
+  let stored = await readStoredSettings(page);
+  assert.equal(stored.enabled, true);
+  assert.equal(stored.domainMode, 'blacklist');
+  assert.deepEqual(stored.whitelist, ['keep.example']);
+  assert.deepEqual(stored.blacklist, ['blocked.example']);
+  assert.equal(stored.formats.docx, false);
+  assert.equal(stored.formats.txt, false);
+  assert.equal(stored.formats.pdf, true);
+
+  await settingsSetValue(page, '[data-set-json]', '{ not valid json', 'input');
+  await settingsClick(page, '[data-set-apply-json]');
+  await page.waitForTimeout(220);
+  st = await getSettingsState(page);
+  assert.ok(st.importError.includes('JSON 格式不正确'), st.importError);
+  assert.ok(st.toast.includes('导入失败'), st.toast);
+  stored = await readStoredSettings(page);
+  assert.equal(stored.defaultMode, 'fixed', 'invalid import must not change saved settings');
+  await settingsClick(page, '[data-set-clear-json]');
+  await page.waitForTimeout(160);
+  st = await getSettingsState(page);
+  assert.equal(st.jsonValue, '');
+  assert.equal(st.importError, '');
+
+  const fileConfig = {
+    enabled: true,
+    domainMode: 'whitelist',
+    whitelist: ['persist.example.com'],
+    blacklist: [],
+    formats: { xlsx: false },
+    defaultMode: 'fullscreen',
+    pdfMode: 'single',
+    maxFileSizeMB: 12,
+    closeOnBackdrop: false
+  };
+  const filePayload = JSON.stringify({ app: 'web-attachment-preview', schemaVersion: 1, settings: fileConfig }, null, 2);
+  await page.locator('[data-web-attachment-settings] [data-set-file]').setInputFiles({
+    name: 'my-settings.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(filePayload, 'utf8')
+  });
+  await page.waitForTimeout(400);
+  st = await getSettingsState(page);
+  assert.ok(st.toast.includes('文件「my-settings.json」已应用'), st.toast);
+  assert.deepEqual(st.summary, {
+    enabled: '已启用',
+    domain: '白名单（1 个）',
+    formats: '107 / 108 种',
+    window: '全屏弹窗',
+    pdf: '单页模式',
+    maxSize: '12 MB'
+  });
+  await closeSettings(page);
+
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(480);
+  await openSettings(page);
+  st = await getSettingsState(page);
+  assert.equal(st.enabled, 'true');
+  assert.equal(st.domainMode, 'whitelist');
+  assert.deepEqual(st.domainChips, ['persist.example.com']);
+  await settingsClick(page, '[data-set-tab-btn="formats"]');
+  await page.waitForTimeout(170);
+  st = await getSettingsState(page);
+  assert.equal(st.enabledCount, '107');
+  assert.deepEqual(st.unpressedFormats, ['xlsx']);
+  await settingsClick(page, '[data-set-tab-btn="config"]');
+  await page.waitForTimeout(170);
+
+  await settingsClick(page, '[data-set-reset]');
+  await page.waitForTimeout(160);
+  st = await getSettingsState(page);
+  assert.equal(st.resetArmed, true);
+  assert.ok(st.resetLabel.includes('再次点击确认恢复默认'), st.resetLabel);
+  assert.equal((await readStoredSettings(page)).defaultMode, 'fullscreen', 'first reset click must only arm confirmation');
+  await settingsClick(page, '[data-set-reset]');
+  await page.waitForTimeout(260);
+  st = await getSettingsState(page);
+  assert.equal(st.resetArmed, false);
+  assert.equal(st.toast, '已恢复默认设置');
+  assert.deepEqual(st.summary, {
+    enabled: '已启用',
+    domain: '全部域名',
+    formats: '108 / 108 种',
+    window: '居中弹窗',
+    pdf: '连续多页',
+    maxSize: '不限制'
+  });
+  const defaultsStored = await readStoredSettings(page);
+  assert.equal(defaultsStored.domainMode, 'all');
+  assert.deepEqual(defaultsStored.whitelist, []);
+  assert.deepEqual(defaultsStored.blacklist, []);
+  assert.equal(defaultsStored.defaultMode, 'fixed');
+  assert.equal(defaultsStored.pdfMode, 'continuous');
+  assert.equal(defaultsStored.maxFileSizeMB, 0);
+  assert.equal(defaultsStored.closeOnBackdrop, true);
+  assert.ok(Object.values(defaultsStored.formats).every((value) => value === true));
+  await closeSettings(page);
+  await ctx.close();
+});
+
+console.log('\n[14] Settings integration, CSP and mobile layout');
+
+await test('preview header settings button layers above the modal; Escape, F shortcut and focus restore stay isolated', async () => {
+  const ctx = await openPage();
+  const { page } = ctx;
+  await page.click('#pdf-title-noext');
+  await page.waitForFunction(() => document.querySelector('[data-web-attachment-preview]')?.shadowRoot?.querySelector('.ap-root')?.dataset.state === 'content', null, { timeout: 15000 });
+  await page.waitForTimeout(700);
+
+  const visible = await shadowEval(page, "const b = sr.querySelector('[data-ap-settings-btn]'); return !!b && !b.hidden && b.getClientRects().length > 0;");
+  assert.equal(visible, true, 'settings button must be visible in the preview header');
+
+  await shadowEval(page, "const b = sr.querySelector('[data-ap-settings-btn]'); b.focus(); b.click(); return true;");
+  await page.waitForFunction(() => !!document.querySelector('[data-web-attachment-settings]'), null, { timeout: 5000 });
+  await page.waitForTimeout(320);
+  const ps = await getState(page);
+  assert.equal(ps.state, 'content');
+  assert.equal(ps.hostCount, 1);
+  const layer = await page.evaluate(() => {
+    const top = document.elementFromPoint(720, 450);
+    return {
+      preview: !!document.querySelector('[data-web-attachment-preview]'),
+      settings: !!document.querySelector('[data-web-attachment-settings]'),
+      topTag: top?.tagName || '',
+      topIsSettings: !!top?.hasAttribute('data-web-attachment-settings')
+    };
+  });
+  assert.equal(layer.preview, true);
+  assert.equal(layer.settings, true);
+  assert.equal(layer.topIsSettings, true, `settings panel should sit above preview, got ${layer.topTag}`);
+
+  await settingsEval(page, "sr.querySelector('[data-set-tab-btn=\"general\"]').focus(); return true;");
+  await page.keyboard.press('f');
+  await page.waitForTimeout(200);
+  assert.equal((await getState(page)).mode, 'fixed', 'F shortcut must not reach the preview while settings is open');
+
+  await closeSettings(page);
+  let after = await getState(page);
+  assert.equal(after.state, 'content');
+  assert.equal(after.mode, 'fixed');
+  const focusInfo = await shadowEval(page, "return { onSettingsBtn: !!sr.activeElement?.matches?.('[data-ap-settings-btn]'), activeTag: sr.activeElement?.tagName || '' };");
+  assert.equal(focusInfo.onSettingsBtn, true, `focus should return to the header settings button, got ${focusInfo.activeTag}`);
+
+  await page.keyboard.press('f');
+  await page.waitForTimeout(450);
+  after = await getState(page);
+  assert.equal(after.mode, 'fullscreen', 'preview shortcut should work again after closing settings');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('[data-web-attachment-preview]'), null, { timeout: 4000 });
+  assert.equal(await page.evaluate(() => !!document.querySelector('[data-web-attachment-settings]')), false);
+  assert.equal(await page.evaluate(() => document.documentElement.style.overflow), '');
+  await ctx.close();
+});
+
+await test('settings panel styles work under strict CSP and the layout stays usable on a 390px viewport', async () => {
+  const csp = await openPage({ url: `${BASE}/csp.html` });
+  await openSettings(csp.page);
+  await csp.page.waitForTimeout(320);
+  let st = await getSettingsState(csp.page);
+  assert.equal(st.tab, 'general');
+  assert.equal(st.style.radius, '20px');
+  assert.equal(st.style.bg, 'rgb(255, 255, 255)');
+  assert.ok(st.style.adopted >= 1);
+  await settingsClick(csp.page, '[data-set-tab-btn="formats"]');
+  await csp.page.waitForTimeout(180);
+  st = await getSettingsState(csp.page);
+  assert.equal(st.visibleFormatCards, 11);
+  assert.ok(!csp.logs.some((line) => /Content Security Policy/i.test(line)), `CSP violations: ${csp.logs.join('\n')}`);
+  await closeSettings(csp.page);
+  await csp.close();
+
+  const mobile = await openPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await openSettings(mobile.page);
+  await mobile.page.waitForTimeout(340);
+  st = await getSettingsState(mobile.page);
+  assert.deepEqual(st.dialogRect, { x: 10, y: 10, w: 370, h: 824 });
+  assert.ok(st.mainOverflowX <= 0, `settings main overflows horizontally: ${st.mainOverflowX}`);
+  assert.ok(st.dialogOverflowX <= 0, `settings dialog overflows horizontally: ${st.dialogOverflowX}`);
+  const navInfo = await settingsEval(mobile.page, `
+    const nav = sr.querySelector('.set-nav');
+    const nr = nav.getBoundingClientRect();
+    return {
+      left: Math.round(nr.left), right: Math.round(nr.right), top: Math.round(nr.top),
+      scrollable: nav.scrollWidth >= nav.clientWidth,
+      tabs: [...sr.querySelectorAll('[data-set-tab-btn]')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) };
+      })
+    };
+  `);
+  assert.ok(navInfo.left >= 0 && navInfo.right <= 390 && navInfo.top > 0, JSON.stringify(navInfo));
+  assert.equal(navInfo.tabs.length, 4);
+  assert.ok(navInfo.tabs.every((tab) => tab.w > 40 && tab.h > 24 && tab.top >= navInfo.top), JSON.stringify(navInfo.tabs));
+  await settingsEval(mobile.page, "const b = sr.querySelector('[data-set-tab-btn=\"formats\"]'); b.scrollIntoView({ inline: 'center' }); b.click(); return true;");
+  await mobile.page.waitForTimeout(220);
+  st = await getSettingsState(mobile.page);
+  assert.equal(st.tab, 'formats');
+  assert.equal(st.visibleFormatCards, 11);
+  assert.ok(st.mainOverflowX <= 0, `formats panel overflows horizontally: ${st.mainOverflowX}`);
+  await settingsEval(mobile.page, "const b = sr.querySelector('[data-set-tab-btn=\"behavior\"]'); b.scrollIntoView({ inline: 'center' }); b.click(); return true;");
+  await mobile.page.waitForTimeout(220);
+  st = await getSettingsState(mobile.page);
+  assert.equal(st.tab, 'behavior');
+  assert.ok(st.mainOverflowX <= 0, `behavior panel overflows horizontally: ${st.mainOverflowX}`);
+  await closeSettings(mobile.page);
+  await mobile.close();
+});
+
+// ---------------------------------------------------------------------------
+console.log('\n[15] Regression: normal navigation links and quick domain suggestions');
+
+await test('article links near attachments are not misidentified while the attachment link still previews', async () => {
+  const ctx = await openPage();
+  const { page } = ctx;
+  const nativeLinks = ['#article-nav-html', '#article-nav-route', '#article-generic', '#article-brand-title', '#article-domain-ai'];
+  let expectedClicks = 0;
+  for (const selector of nativeLinks) {
+    await page.click(selector);
+    await page.waitForTimeout(160);
+    expectedClicks += 1;
+    const state = await page.evaluate(() => ({
+      preview: !!document.querySelector('[data-web-attachment-preview]'),
+      settings: !!document.querySelector('[data-web-attachment-settings]'),
+      clicks: window.__nativeNavClicks || 0
+    }));
+    assert.equal(state.preview, false, `${selector} must stay a normal navigation link`);
+    assert.equal(state.settings, false);
+    assert.equal(state.clicks, expectedClicks, `${selector} should receive the native click`);
+  }
+
+  const st = await openLink(page, '#article-attachment');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '项目申报基本条件.docx');
+  assert.equal(st.saveName, '项目申报基本条件.docx');
+  await closeModal(page);
+  await ctx.close();
+});
+
+await test('settings quick-add inserts the current wildcard or exact hostname into the active list', async () => {
+  const local = await openPage();
+  await openSettings(local.page);
+  await settingsClick(local.page, '[data-set-domain-mode="whitelist"]');
+  await local.page.waitForTimeout(180);
+  let ls = await getSettingsState(local.page);
+  assert.equal(ls.quickWildcardHidden, true, 'IP localhost has no wildcard suggestion');
+  assert.equal(ls.quickCurrentHidden, false);
+  assert.equal(ls.quickCurrentRule, '127.0.0.1');
+  assert.ok(ls.quickCurrentLabel.includes('127.0.0.1'), ls.quickCurrentLabel);
+  await settingsClick(local.page, '[data-set-add-current]');
+  await local.page.waitForTimeout(200);
+  ls = await getSettingsState(local.page);
+  assert.deepEqual(ls.domainChips, ['127.0.0.1']);
+  assert.equal(ls.hostStatusOff, false);
+  await closeSettings(local.page);
+  await local.close();
+
+  const wctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await wctx.addInitScript({ content: gmMockScript });
+  const wpage = await wctx.newPage();
+  await wpage.addInitScript({ path: userscriptPath });
+  const origin = 'http://wm.misrivers.test';
+  await wctx.route(`${origin}/**`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>测试页</title></head><body><a id="fake-pdf" href="/files/abc123.pdf">测试附件.pdf</a></body></html>'
+  }));
+  await wpage.goto(`${origin}/cyzc/szsj/kcw/55881.html/`, { waitUntil: 'load' });
+  await wpage.waitForTimeout(500);
+  await openSettings(wpage);
+  await settingsClick(wpage, '[data-set-domain-mode="whitelist"]');
+  await wpage.waitForTimeout(200);
+  let ws = await getSettingsState(wpage);
+  assert.equal(ws.quickWildcardHidden, false);
+  assert.equal(ws.quickWildcardRule, '*.misrivers.test');
+  assert.ok(ws.quickWildcardLabel.includes('*.misrivers.test'), ws.quickWildcardLabel);
+  assert.equal(ws.quickCurrentRule, 'wm.misrivers.test');
+  assert.equal(ws.hostStatusOff, true);
+  assert.ok(ws.hostStatus.includes('wm.misrivers.test') && ws.hostStatus.includes('未生效'), ws.hostStatus);
+
+  await settingsClick(wpage, '[data-set-add-wildcard]');
+  await wpage.waitForTimeout(220);
+  ws = await getSettingsState(wpage);
+  assert.deepEqual(ws.domainChips, ['*.misrivers.test']);
+  assert.equal(ws.hostStatusOff, false);
+  assert.ok(ws.hostStatus.includes('已生效（命中白名单）'), ws.hostStatus);
+  const stored = await readStoredSettings(wpage);
+  assert.deepEqual(stored.whitelist, ['*.misrivers.test']);
+
+  await settingsClick(wpage, '[data-set-add-wildcard]');
+  await wpage.waitForTimeout(180);
+  ws = await getSettingsState(wpage);
+  assert.deepEqual(ws.domainChips, ['*.misrivers.test']);
+  assert.ok(ws.toast.includes('已在白名单中'), ws.toast);
+  await closeSettings(wpage);
+  await wctx.close();
+});
+
+console.log('\n[16] New formats: code, design, CAD and archives');
+
+await test('code and config files render with line numbers, syntax tokens, wrap and copy controls', async () => {
+  const ctx = await openPage();
+  const { page } = ctx;
+
+  let st = await openLink(page, '#code-js');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, 'app.js');
+  assert.equal(st.saveName, 'app.js');
+  assert.equal(st.iconShort, 'JS');
+  let info = await shadowEval(page, `
+    const root = sr.querySelector('.ap-code-viewer');
+    return {
+      hasRoot: !!root,
+      lang: sr.querySelector('.ap-code-lang')?.textContent.trim() || '',
+      stats: sr.querySelector('.ap-code-stats')?.textContent || '',
+      lines: sr.querySelectorAll('.ap-code-line').length,
+      firstNo: sr.querySelector('.ap-code-no')?.textContent || '',
+      keywords: sr.querySelectorAll('.ap-tok-keyword').length,
+      strings: sr.querySelectorAll('.ap-tok-string').length,
+      comments: sr.querySelectorAll('.ap-tok-comment').length,
+      text: sr.querySelector('.ap-code-lines')?.textContent || '',
+      wrapPressed: sr.querySelector('.ap-code-tool[aria-pressed]')?.getAttribute('aria-pressed') || '',
+      whiteSpace: sr.querySelector('.ap-code-text') ? getComputedStyle(sr.querySelector('.ap-code-text')).whiteSpace : '',
+      wrapClass: root?.classList.contains('ap-code-wrap') || false
+    };
+  `);
+  assert.equal(info.hasRoot, true);
+  assert.equal(info.lang, 'JavaScript');
+  assert.match(info.stats, /行/);
+  assert.ok(info.lines > 25, `lines=${info.lines}`);
+  assert.equal(info.firstNo, '1');
+  assert.ok(info.keywords >= 4, `keywords=${info.keywords}`);
+  assert.ok(info.strings >= 2, `strings=${info.strings}`);
+  assert.ok(info.comments >= 1, `comments=${info.comments}`);
+  assert.ok(info.text.includes('requestJson') && info.text.includes('重试'));
+  assert.equal(info.wrapPressed, 'false');
+  assert.equal(info.whiteSpace, 'pre');
+
+  await shadowEval(page, "sr.querySelector('.ap-code-tool[aria-pressed]').click(); return true;");
+  await page.waitForTimeout(160);
+  const wrapped = await shadowEval(page, `
+    const root = sr.querySelector('.ap-code-viewer');
+    return {
+      cls: root.classList.contains('ap-code-wrap'),
+      pressed: sr.querySelector('.ap-code-tool[aria-pressed]').getAttribute('aria-pressed'),
+      ws: getComputedStyle(sr.querySelector('.ap-code-text')).whiteSpace
+    };
+  `);
+  assert.equal(wrapped.cls, true);
+  assert.equal(wrapped.pressed, 'true');
+  assert.equal(wrapped.ws, 'pre-wrap');
+
+  await ctx.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await shadowEval(page, "const btns = [...sr.querySelectorAll('.ap-code-tool')]; btns[btns.length - 1].click(); return true;");
+  await page.waitForTimeout(260);
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.ok(copied.includes('export async function requestJson') && copied.includes('emptyValue = null'));
+  const copyUi = await shadowEval(page, "const btns = [...sr.querySelectorAll('.ap-code-tool')]; return { text: btns[btns.length - 1].textContent.trim(), ok: btns[btns.length - 1].classList.contains('is-ok') };");
+  assert.ok(copyUi.text.includes('已复制'), copyUi.text);
+  assert.equal(copyUi.ok, true);
+  await closeModal(page);
+
+  st = await openLink(page, '#code-py');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, 'sample.py');
+  assert.equal(st.iconShort, 'PY');
+  info = await shadowEval(page, "return { lang: sr.querySelector('.ap-code-lang')?.textContent.trim() || '', keywords: sr.querySelectorAll('.ap-tok-keyword').length, strings: sr.querySelectorAll('.ap-tok-string').length, comments: sr.querySelectorAll('.ap-tok-comment').length, lines: sr.querySelectorAll('.ap-code-line').length, text: sr.querySelector('.ap-code-lines')?.textContent || '' };");
+  assert.equal(info.lang, 'Python');
+  assert.ok(info.lines > 20, `lines=${info.lines}`);
+  assert.ok(info.keywords >= 5, `keywords=${info.keywords}`);
+  assert.ok(info.strings >= 3, `strings=${info.strings}`);
+  assert.ok(info.comments >= 1, `comments=${info.comments}`);
+  assert.ok(info.text.includes('RecordCleaner'));
+  await closeModal(page);
+
+  st = await openLink(page, '#code-html');
+  assert.equal(st.state, 'content', `HTML attachment should preview source, got ${st.errorTitle} ${st.errorMessage}`);
+  assert.equal(st.title, 'index.html');
+  assert.equal(st.saveName, 'index.html');
+  assert.equal(st.iconShort, 'HTML');
+  info = await shadowEval(page, "const tags = sr.querySelectorAll('.ap-tok-keyword'); return { lang: sr.querySelector('.ap-code-lang')?.textContent.trim() || '', tags: tags.length, tagText: tags[0]?.textContent || '', attrs: sr.querySelectorAll('.ap-tok-attr').length, comments: sr.querySelectorAll('.ap-tok-comment').length, text: sr.querySelector('.ap-code-lines')?.textContent || '' };");
+  assert.equal(info.lang, 'HTML');
+  assert.ok(info.tags >= 5, `tags=${info.tags}`);
+  assert.ok(info.tagText.includes('html'), info.tagText);
+  assert.ok(info.attrs >= 2, `attrs=${info.attrs}`);
+  assert.ok(info.comments >= 1, `comments=${info.comments}`);
+  assert.ok(info.text.includes('网页附件弹窗预览'));
+  await closeModal(page);
+
+  st = await openLink(page, '#code-yaml');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, 'config.yaml');
+  assert.equal(st.iconShort, 'YAML');
+  info = await shadowEval(page, "return { lang: sr.querySelector('.ap-code-lang')?.textContent.trim() || '', attrs: sr.querySelectorAll('.ap-tok-attr').length, comments: sr.querySelectorAll('.ap-tok-comment').length, keys: [...sr.querySelectorAll('.ap-tok-attr')].map((el) => el.textContent.trim()), text: sr.querySelector('.ap-code-lines')?.textContent || '' };");
+  assert.equal(info.lang, 'YAML');
+  assert.ok(info.attrs >= 4, `attrs=${info.attrs}`);
+  assert.ok(info.comments >= 1, `comments=${info.comments}`);
+  assert.ok(info.keys.some((key) => key.includes('name')), JSON.stringify(info.keys));
+  assert.ok(info.text.includes('WebAttachmentPreview'));
+  await closeModal(page);
+
+  st = await openLink(page, '#code-diff');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, 'change.diff');
+  assert.equal(st.iconShort, 'DIFF');
+  info = await shadowEval(page, "return { lang: sr.querySelector('.ap-code-lang')?.textContent.trim() || '', added: sr.querySelectorAll('.ap-tok-added').length, removed: sr.querySelectorAll('.ap-tok-removed').length, keyword: sr.querySelectorAll('.ap-tok-keyword').length, text: sr.querySelector('.ap-code-lines')?.textContent || '' };");
+  assert.equal(info.lang, 'Diff');
+  assert.ok(info.added >= 2, `added=${info.added}`);
+  assert.ok(info.removed >= 1, `removed=${info.removed}`);
+  assert.ok(info.keyword >= 1, `keyword=${info.keyword}`);
+  assert.ok(info.text.includes('startPreview'));
+  await closeModal(page);
+  await ctx.close();
+});
+
+await test('PSD, AI, DXF, EPS, DWG embedded preview and RAR / 7Z listings render correctly', async () => {
+  const ctx = await openPage();
+  const { page } = ctx;
+
+  let st = await openLink(page, '#design-psd');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, 'banner.psd');
+  assert.equal(st.saveName, 'banner.psd');
+  assert.equal(st.type, 'Photoshop 文档');
+  assert.equal(st.iconShort, 'PSD');
+  const psdInfo = await shadowEval(page, `
+    const canvas = sr.querySelector('.ap-psd-canvas');
+    if (!canvas) return null;
+    const c2 = canvas.getContext('2d');
+    const px = (x, y) => Array.from(c2.getImageData(x, y, 1, 1).data);
+    return {
+      w: canvas.width, h: canvas.height,
+      p1: px(10, 10), p2: px(70, 10), p3: px(10, 50), p4: px(70, 50),
+      notice: sr.querySelector('.ap-viewer-notice')?.textContent || ''
+    };
+  `);
+  assert.ok(psdInfo, 'PSD canvas should exist');
+  assert.deepEqual({ w: psdInfo.w, h: psdInfo.h }, { w: 80, h: 60 });
+  assert.deepEqual(psdInfo.p1, [220, 56, 56, 255]);
+  assert.deepEqual(psdInfo.p2, [245, 158, 11, 255]);
+  assert.deepEqual(psdInfo.p3, [20, 184, 166, 255]);
+  assert.deepEqual(psdInfo.p4, [79, 70, 229, 255]);
+  assert.ok(psdInfo.notice.includes('合并预览图'), psdInfo.notice);
+  const psdDl = await clickDownloadAndRead(page);
+  assert.equal(psdDl.suggested, 'banner.psd');
+  assert.ok(psdDl.bytes.equals(fixture('sample.psd')));
+  await closeModal(page);
+
+  st = await openLink(page, '#design-ai');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, 'logo.ai');
+  assert.equal(st.saveName, 'logo.ai');
+  assert.equal(st.iconShort, 'AI');
+  await page.waitForTimeout(700);
+  const aiInfo = await shadowEval(page, `
+    const canvas = sr.querySelector('.ap-pdf canvas');
+    let dark = 0;
+    if (canvas && canvas.width) {
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 0; i < data.length; i += 4 * 61) {
+        if (data[i] < 90 && data[i + 1] < 100 && data[i + 2] < 150) dark += 1;
+      }
+    }
+    return {
+      hasRoot: !!sr.querySelector('.ap-ai-viewer'),
+      hasPdf: !!sr.querySelector('.ap-pdf'),
+      pages: sr.querySelectorAll('.ap-pdf-page').length,
+      dark,
+      notice: sr.querySelector('.ap-viewer-notice')?.textContent || ''
+    };
+  `);
+  assert.equal(aiInfo.hasRoot, true);
+  assert.equal(aiInfo.hasPdf, true);
+  assert.equal(aiInfo.pages, 2);
+  assert.ok(aiInfo.dark > 50, `AI PDF content should paint, got ${aiInfo.dark}`);
+  assert.ok(aiInfo.notice.includes('PDF 兼容'), aiInfo.notice);
+  const aiDl = await clickDownloadAndRead(page);
+  assert.equal(aiDl.suggested, 'logo.ai');
+  assert.ok(aiDl.bytes.equals(fixture('sample.pdf')));
+  await closeModal(page);
+
+  st = await openLink(page, '#cad-dxf');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, 'layout.dxf');
+  assert.equal(st.saveName, 'layout.dxf');
+  assert.equal(st.iconShort, 'DXF');
+  await page.waitForTimeout(600);
+  let dxfInfo = await shadowEval(page, `
+    const canvas = sr.querySelector('.ap-dxf-canvas');
+    if (!canvas) return null;
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let bright = 0;
+    let nonBg = 0;
+    for (let i = 0; i < data.length; i += 4 * 11) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      if (r > 90 || g > 90 || b > 110) bright += 1;
+      if (r > 24 || g > 30 || b > 46) nonBg += 1;
+    }
+    return {
+      w: canvas.width, h: canvas.height, bright, nonBg,
+      zoom: sr.querySelector('.ap-dxf-zoom')?.textContent || '',
+      info: sr.querySelector('[data-dxf-info]')?.textContent || ''
+    };
+  `);
+  assert.ok(dxfInfo && dxfInfo.w > 100 && dxfInfo.h > 100, JSON.stringify(dxfInfo));
+  assert.ok(dxfInfo.bright > 20, `DXF entities should be drawn, got ${dxfInfo.bright}`);
+  assert.ok(dxfInfo.info.includes('图元'), dxfInfo.info);
+  assert.equal(dxfInfo.zoom, '100%');
+  await shadowEval(page, "sr.querySelector('[data-ap-content] .ap-dxf-toolbar button[title^=\"放大\"]').click(); return true;");
+  await page.waitForTimeout(220);
+  assert.equal(await shadowEval(page, "return sr.querySelector('.ap-dxf-zoom')?.textContent || '';"), '125%');
+  await shadowEval(page, "sr.querySelector('[data-ap-content] .ap-dxf-toolbar button[title^=\"适应窗口\"]').click(); return true;");
+  await page.waitForTimeout(220);
+  assert.equal(await shadowEval(page, "return sr.querySelector('.ap-dxf-zoom')?.textContent || '';"), '100%');
+  await closeModal(page);
+
+  // Newly adapted formats: EPS vector interpreter, DWG embedded preview, RAR4/5 and 7Z directories.
+  st = await openLink(page, '#design-eps');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '矢量图.eps');
+  await page.waitForTimeout(420);
+  const epsInfo = await shadowEval(page, `
+    const canvas = sr.querySelector('.ap-eps-canvas');
+    let colored = 0;
+    if (canvas && canvas.width) {
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 0; i < data.length; i += 4 * 29) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (Math.abs(r - g) > 18 || Math.abs(g - b) > 18 || Math.abs(r - b) > 18) colored += 1;
+      }
+    }
+    return {
+      hasRoot: !!sr.querySelector('.ap-eps-viewer'),
+      hasCanvas: !!canvas,
+      colored,
+      info: sr.querySelector('[data-eps-info]')?.textContent || '',
+      unsupported: !!sr.querySelector('.ap-unsupported')
+    };
+  `);
+  assert.equal(epsInfo.hasRoot, true);
+  assert.equal(epsInfo.hasCanvas, true);
+  assert.ok(epsInfo.colored > 20, `EPS colored pixels=${epsInfo.colored}`);
+  assert.ok(epsInfo.info.includes('EPS') && epsInfo.info.includes('图元'), epsInfo.info);
+  assert.equal(epsInfo.unsupported, false);
+  await closeModal(page);
+
+  st = await openLink(page, '#cad-dwg');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '图纸.dwg');
+  const dwgInfo = await shadowEval(page, `
+    const img = sr.querySelector('.ap-dwg-preview');
+    return {
+      hasRoot: !!sr.querySelector('.ap-dwg-viewer'),
+      hasImg: !!img,
+      w: img?.naturalWidth || 0,
+      h: img?.naturalHeight || 0,
+      notice: sr.querySelector('.ap-viewer-notice')?.textContent || '',
+      unsupported: !!sr.querySelector('.ap-unsupported')
+    };
+  `);
+  assert.equal(dwgInfo.hasRoot, true);
+  assert.equal(dwgInfo.hasImg, true);
+  assert.ok(dwgInfo.w > 0 && dwgInfo.h > 0, JSON.stringify(dwgInfo));
+  assert.ok(dwgInfo.notice.includes('内嵌预览图'), dwgInfo.notice);
+  assert.equal(dwgInfo.unsupported, false);
+  await closeModal(page);
+
+  st = await openLink(page, '#archive-rar');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '受保护资料.rar');
+  const rarInfo = await shadowEval(page, `
+    const rows = [...sr.querySelectorAll('[data-archive-row]')];
+    return {
+      rows: rows.length,
+      names: rows.map((row) => row.querySelector('.ap-archive-name')?.getAttribute('title') || ''),
+      stats: sr.querySelector('[data-archive-stats]')?.textContent || '',
+      badge: sr.querySelector('.ap-archive-badge')?.textContent || '',
+      title: sr.querySelector('.ap-archive-title')?.textContent || '',
+      unsupported: !!sr.querySelector('.ap-unsupported')
+    };
+  `);
+  assert.equal(rarInfo.rows, 3, JSON.stringify(rarInfo));
+  assert.deepEqual(rarInfo.names, ['docs/说明.txt', 'src/app.js', 'assets/logo.txt']);
+  assert.ok(rarInfo.stats.includes('共 3 个文件') && rarInfo.stats.includes('1 个文件夹'), rarInfo.stats);
+  assert.equal(rarInfo.badge, 'RAR');
+  assert.ok(rarInfo.title.includes('RAR'), rarInfo.title);
+  assert.equal(rarInfo.unsupported, false);
+  await closeModal(page);
+
+  st = await openLink(page, '#archive-7z');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '归档.7z');
+  const sevenInfo = await shadowEval(page, `
+    const rows = [...sr.querySelectorAll('[data-archive-row]')];
+    return {
+      rows: rows.length,
+      names: rows.map((row) => row.querySelector('.ap-archive-name')?.getAttribute('title') || ''),
+      badge: sr.querySelector('.ap-archive-badge')?.textContent || '',
+      unsupported: !!sr.querySelector('.ap-unsupported')
+    };
+  `);
+  assert.equal(sevenInfo.rows, 4, JSON.stringify(sevenInfo));
+  assert.ok(sevenInfo.names.includes('dir1/file1') && sevenInfo.names.includes('file4'));
+  assert.equal(sevenInfo.badge, '7Z');
+  assert.equal(sevenInfo.unsupported, false);
+  await closeModal(page);
+  await ctx.close();
+});
+
+await test('ZIP, TAR.GZ and GZ archives list entries with summary, filtering, dates and notices', async () => {
+  const ctx = await openPage();
+  const { page } = ctx;
+
+  let st = await openLink(page, '#archive-zip');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, '资料包.zip');
+  assert.equal(st.type, 'ZIP 压缩包');
+  assert.equal(st.iconShort, 'ZIP');
+  const z = await shadowEval(page, `
+    const rows = [...sr.querySelectorAll('[data-archive-row]')];
+    return {
+      rows: rows.length,
+      names: rows.map((row) => row.querySelector('.ap-archive-name')?.getAttribute('title') || ''),
+      stats: sr.querySelector('[data-archive-stats]')?.textContent || '',
+      title: sr.querySelector('.ap-archive-title')?.textContent || '',
+      sizes: rows.map((row) => row.querySelector('.ap-archive-num-col:not(.ap-archive-packed-col)')?.textContent || ''),
+      packed: rows.map((row) => row.querySelector('.ap-archive-packed-col')?.textContent || ''),
+      dates: rows.map((row) => row.querySelector('.ap-archive-date-col')?.textContent || ''),
+      foot: sr.querySelector('.ap-archive-foot')?.textContent || ''
+    };
+  `);
+  assert.equal(z.rows, 5, JSON.stringify(z));
+  assert.deepEqual(z.names, ['docs/说明.txt', 'src/index.js', 'src/utils/format.js', 'images/pixel.png', 'empty.txt']);
+  assert.ok(z.stats.includes('共 5 个文件') && z.stats.includes('解压后'), z.stats);
+  assert.ok(z.title.includes('ZIP'), z.title);
+  assert.ok(z.sizes[0].includes('53 B'), z.sizes[0]);
+  assert.ok(z.sizes[4] === '0 B', z.sizes[4]);
+  assert.ok(z.packed.some((value) => /KB|B/.test(value)), z.packed.join(','));
+  assert.match(z.dates[0], /^2026-01-15 /);
+  assert.ok(z.foot.includes('不会解压'), z.foot);
+
+  await shadowEval(page, "const input = sr.querySelector('[data-archive-filter]'); input.value = 'index'; input.dispatchEvent(new Event('input', { bubbles: true })); return true;");
+  await page.waitForTimeout(180);
+  let filtered = await shadowEval(page, `
+    const rows = [...sr.querySelectorAll('[data-archive-row]')];
+    return {
+      visible: rows.filter((row) => !row.hidden).map((row) => row.querySelector('.ap-archive-name')?.getAttribute('title') || ''),
+      count: sr.querySelector('[data-archive-filter-count]')?.textContent || '',
+      noResultsHidden: sr.querySelector('[data-archive-no-results]')?.hidden
+    };
+  `);
+  assert.deepEqual(filtered.visible, ['src/index.js']);
+  assert.ok(filtered.count.includes('1 / 5'), filtered.count);
+  assert.equal(filtered.noResultsHidden, true);
+
+  await shadowEval(page, "const input = sr.querySelector('[data-archive-filter]'); input.value = '不存在'; input.dispatchEvent(new Event('input', { bubbles: true })); return true;");
+  await page.waitForTimeout(180);
+  filtered = await shadowEval(page, "return { visible: [...sr.querySelectorAll('[data-archive-row]')].filter((row) => !row.hidden).length, noResultsHidden: sr.querySelector('[data-archive-no-results]')?.hidden };");
+  assert.equal(filtered.visible, 0);
+  assert.equal(filtered.noResultsHidden, false);
+  await closeModal(page);
+
+  st = await openLink(page, '#archive-tar-gz');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, 'backup.tar.gz');
+  await page.waitForTimeout(300);
+  const tgz = await shadowEval(page, `
+    const rows = [...sr.querySelectorAll('[data-archive-row]')];
+    return {
+      rows: rows.length,
+      names: rows.map((row) => row.querySelector('.ap-archive-name')?.getAttribute('title') || ''),
+      stats: sr.querySelector('[data-archive-stats]')?.textContent || '',
+      title: sr.querySelector('.ap-archive-title')?.textContent || '',
+      notice: sr.querySelector('.ap-viewer-notice')?.textContent || '',
+      badge: sr.querySelector('.ap-archive-badge')?.textContent || ''
+    };
+  `);
+  assert.equal(tgz.rows, 3, JSON.stringify(tgz));
+  assert.deepEqual(tgz.names, ['docs/说明.txt', 'src/app.js', 'assets/logo.txt']);
+  assert.ok(tgz.stats.includes('共 3 个文件') && tgz.stats.includes('1 个文件夹'), tgz.stats);
+  assert.ok(tgz.title.includes('TAR.GZ'), tgz.title);
+  assert.ok(tgz.notice.includes('TAR.GZ'), tgz.notice);
+  assert.equal(tgz.badge, 'TGZ');
+  await closeModal(page);
+
+  st = await openLink(page, '#archive-gz');
+  assert.equal(st.state, 'content');
+  assert.equal(st.title, 'notes.txt.gz');
+  const gz = await shadowEval(page, `
+    const rows = [...sr.querySelectorAll('[data-archive-row]')];
+    return {
+      rows: rows.length,
+      name: rows[0]?.querySelector('.ap-archive-name')?.getAttribute('title') || '',
+      notice: sr.querySelector('.ap-viewer-notice')?.textContent || ''
+    };
+  `);
+  assert.equal(gz.rows, 1);
+  assert.equal(gz.name, 'notes.txt');
+  assert.ok(gz.notice.includes('GZip'), gz.notice);
+  await closeModal(page);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------------------
+console.log('\n[17] Manual format test matrix (11 categories / 108 formats)');
+
+await test('harness format matrix lists all 108 formats with filters, progress tracking and working previews', async () => {
+  const ctx = await openPage();
+  const { page } = ctx;
+
+  const matrix = await page.evaluate(() => ({
+    card: !!document.querySelector('#format-matrix'),
+    groups: [...document.querySelectorAll('.matrix-group')].map((group) => ({
+      id: group.dataset.fmtGroup,
+      title: group.dataset.title,
+      exts: [...group.querySelectorAll('.fmt-link')].map((link) => link.dataset.format)
+    })),
+    links: [...document.querySelectorAll('.fmt-link')].map((link) => ({
+      ext: link.dataset.format,
+      href: link.getAttribute('href'),
+      text: link.textContent.trim(),
+      label: link.dataset.label || ''
+    })),
+    tabs: [...document.querySelectorAll('.matrix-tab')].map((tab) => ({
+      id: tab.dataset.matrixTab,
+      text: tab.textContent.trim(),
+      active: tab.classList.contains('is-active')
+    })),
+    visibleCount: document.getElementById('matrix-visible-count')?.textContent || '',
+    totalCount: document.getElementById('matrix-total-count')?.textContent || ''
+  }));
+  assert.equal(matrix.card, true, 'format matrix card should exist');
+  assert.equal(matrix.groups.length, 11);
+  assert.deepEqual(matrix.groups.map((group) => group.id), FORMAT_GROUPS.map((group) => group.id));
+  FORMAT_GROUPS.forEach((group, index) => {
+    assert.deepEqual(matrix.groups[index].exts, group.exts, `matrix group ${group.id} extensions`);
+    assert.equal(matrix.groups[index].title, group.label);
+  });
+  assert.equal(matrix.links.length, 108);
+  assert.equal(matrix.totalCount, '108');
+  assert.equal(matrix.visibleCount, '显示 108 / 108 种');
+  assert.equal(matrix.tabs.length, 12);
+  assert.equal(matrix.tabs[0].id, 'all');
+  assert.equal(matrix.tabs[0].active, true);
+  assert.deepEqual(matrix.tabs.slice(1).map((tab) => tab.id), FORMAT_GROUPS.map((group) => group.id));
+  for (const link of matrix.links) {
+    assert.equal(link.href, `/download/format/${link.ext}`);
+    assert.equal(link.text, `示例.${link.ext}`);
+    assert.ok(link.label.length > 0, `missing label for ${link.ext}`);
+  }
+
+  // Keyword search, category tab and empty state.
+  await page.fill('#matrix-search', 'python');
+  await page.waitForTimeout(120);
+  let view = await page.evaluate(() => ({
+    visible: [...document.querySelectorAll('.fmt-link')].filter((link) => !link.hidden).map((link) => link.dataset.format),
+    groups: [...document.querySelectorAll('.matrix-group')].filter((group) => !group.hidden).map((group) => group.dataset.fmtGroup),
+    count: document.getElementById('matrix-visible-count')?.textContent || '',
+    emptyHidden: document.getElementById('matrix-empty')?.hidden
+  }));
+  assert.deepEqual(view.visible, ['py']);
+  assert.deepEqual(view.groups, ['code']);
+  assert.equal(view.count, '显示 1 / 108 种');
+  assert.equal(view.emptyHidden, true);
+
+  await page.fill('#matrix-search', '');
+  await page.click('[data-matrix-tab="cad"]');
+  await page.waitForTimeout(120);
+  view = await page.evaluate(() => ({
+    visible: [...document.querySelectorAll('.fmt-link')].filter((link) => !link.hidden).map((link) => link.dataset.format),
+    groups: [...document.querySelectorAll('.matrix-group')].filter((group) => !group.hidden).map((group) => group.dataset.fmtGroup),
+    count: document.getElementById('matrix-visible-count')?.textContent || ''
+  }));
+  assert.deepEqual(view.visible, ['dxf', 'dwg', 'dwf']);
+  assert.deepEqual(view.groups, ['cad']);
+  assert.equal(view.count, '显示 3 / 108 种');
+
+  await page.fill('#matrix-search', 'zzz-no-match');
+  await page.waitForTimeout(120);
+  view = await page.evaluate(() => ({
+    visible: [...document.querySelectorAll('.fmt-link')].filter((link) => !link.hidden).length,
+    emptyHidden: document.getElementById('matrix-empty')?.hidden,
+    count: document.getElementById('matrix-visible-count')?.textContent || ''
+  }));
+  assert.equal(view.visible, 0);
+  assert.equal(view.emptyHidden, false);
+  assert.equal(view.count, '显示 0 / 108 种');
+  await page.fill('#matrix-search', '');
+  await page.click('[data-matrix-tab="all"]');
+  await page.waitForTimeout(120);
+
+  // Click every format link (pointerdown mirrors a real mouse click and marks progress).
+  const failures = [];
+  const unsupportedSeen = [];
+  for (const ext of ALL_FORMAT_EXTS) {
+    const clicked = await page.evaluate((value) => {
+      const link = document.querySelector(`.fmt-link[data-format="${value}"]`);
+      if (!link) return false;
+      link.scrollIntoView({ block: 'center' });
+      link.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true, cancelable: true, pointerId: 1, isPrimary: true
+      }));
+      link.click();
+      return true;
+    }, ext);
+    if (!clicked) {
+      failures.push(`${ext}: link missing`);
+      continue;
+    }
+    try {
+      await page.waitForFunction(() => {
+        const host = document.querySelector('[data-web-attachment-preview]');
+        const state = host?.shadowRoot?.querySelector('.ap-root')?.dataset.state;
+        return state === 'content' || state === 'error';
+      }, null, { timeout: 25000 });
+      const info = await page.evaluate(() => {
+        const sr = document.querySelector('[data-web-attachment-preview]')?.shadowRoot;
+        return {
+          state: sr?.querySelector('.ap-root')?.dataset.state,
+          title: sr?.querySelector('[data-ap-title]')?.textContent || '',
+          errorTitle: sr?.querySelector('[data-ap-error-title]')?.textContent || '',
+          errorMessage: sr?.querySelector('[data-ap-error-message]')?.textContent || '',
+          unsupported: !!sr?.querySelector('.ap-unsupported')
+        };
+      });
+      if (info.state !== 'content') {
+        failures.push(`${ext}: ${info.state} ${info.errorTitle} ${info.errorMessage}`.trim());
+      } else if (ext === 'jpeg') {
+        if (info.title !== '示例.jpg') failures.push(`jpeg: unexpected title ${info.title}`);
+      } else if (!info.title.includes(`.${ext}`)) {
+        failures.push(`${ext}: unexpected title ${info.title}`);
+      }
+      if (info.unsupported) unsupportedSeen.push(ext);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('[data-web-attachment-preview]'), null, { timeout: 4000 });
+    } catch (error) {
+      failures.push(`${ext}: ${String(error?.message || error).slice(0, 140)}`);
+      await page.keyboard.press('Escape').catch(() => {});
+      await page.waitForFunction(() => !document.querySelector('[data-web-attachment-preview]'), null, { timeout: 1500 }).catch(() => {});
+    }
+  }
+  assert.deepEqual(failures, [], `format matrix preview failures:\n${failures.join('\n')}`);
+  assert.deepEqual(unsupportedSeen, [], 'all 108 controlled formats should now render previews or meaningful viewers');
+
+  const progress = await page.evaluate(() => ({
+    testedCount: document.getElementById('matrix-tested-count')?.textContent || '',
+    bar: document.getElementById('matrix-progress-bar')?.style.width || '',
+    marked: document.querySelectorAll('.fmt-link.is-tested').length
+  }));
+  assert.equal(progress.testedCount, '108');
+  assert.equal(progress.bar, '100%');
+  assert.equal(progress.marked, 108);
+
+  // "Only untested" filter and reset button.
+  await page.check('#matrix-only-untested');
+  await page.waitForTimeout(120);
+  let filtered = await page.evaluate(() => ({
+    visible: [...document.querySelectorAll('.fmt-link')].filter((link) => !link.hidden).length,
+    count: document.getElementById('matrix-visible-count')?.textContent || '',
+    emptyHidden: document.getElementById('matrix-empty')?.hidden
+  }));
+  assert.equal(filtered.visible, 0);
+  assert.equal(filtered.count, '显示 0 / 108 种');
+  assert.equal(filtered.emptyHidden, false);
+
+  await page.click('#matrix-reset');
+  await page.waitForTimeout(150);
+  filtered = await page.evaluate(() => ({
+    testedCount: document.getElementById('matrix-tested-count')?.textContent || '',
+    bar: document.getElementById('matrix-progress-bar')?.style.width || '',
+    visible: [...document.querySelectorAll('.fmt-link')].filter((link) => !link.hidden).length,
+    marked: document.querySelectorAll('.fmt-link.is-tested').length,
+    stored: (() => {
+      try {
+        return JSON.parse(localStorage.getItem('harness-format-matrix-tested-v1') || '[]').length;
+      } catch {
+        return -1;
+      }
+    })()
+  }));
+  assert.equal(filtered.testedCount, '0');
+  assert.equal(filtered.bar, '0%');
+  assert.equal(filtered.visible, 108);
+  assert.equal(filtered.marked, 0);
+  assert.equal(filtered.stored, 0);
   await ctx.close();
 });
 

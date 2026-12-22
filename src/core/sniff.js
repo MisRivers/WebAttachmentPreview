@@ -12,7 +12,9 @@ const LEGACY_HINTS = new Set(['doc', 'dot', 'wps', 'wpt', 'xls', 'xlt', 'et', 'e
 const BINARY_MAGIC_HINTS = new Set([
   'pdf', 'xlsb', 'xlsx', 'xlsm', 'xltx', 'xltm', 'docx', 'docm', 'dotx', 'dotm',
   'pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm',
-  'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif'
+  'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif',
+  'psd', 'psb', 'ai', 'eps', 'dxf', 'dwg', 'dwf',
+  'zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz'
 ]);
 
 export function normalizeContentType(value) {
@@ -93,7 +95,51 @@ function extFromContentType(contentType) {
     'image/webp': 'webp',
     'image/bmp': 'bmp',
     'image/svg+xml': 'svg',
-    'image/avif': 'avif'
+    'image/avif': 'avif',
+    'text/html': 'html',
+    'application/xhtml+xml': 'html',
+    'text/css': 'css',
+    'text/javascript': 'js',
+    'application/javascript': 'js',
+    'application/x-javascript': 'js',
+    'application/ecmascript': 'js',
+    'text/x-python': 'py',
+    'application/x-python-code': 'py',
+    'text/yaml': 'yaml',
+    'application/yaml': 'yaml',
+    'application/x-yaml': 'yaml',
+    'application/toml': 'toml',
+    'text/x-java-source': 'java',
+    'text/x-c': 'cpp',
+    'text/x-c++': 'cpp',
+    'text/x-go': 'go',
+    'text/x-rust': 'rs',
+    'text/x-shellscript': 'sh',
+    'application/x-sh': 'sh',
+    'application/sql': 'sql',
+    'application/graphql': 'graphql',
+    'image/vnd.adobe.photoshop': 'psd',
+    'image/x-photoshop': 'psd',
+    'application/illustrator': 'ai',
+    'application/postscript': 'eps',
+    'application/dxf': 'dxf',
+    'image/vnd.dxf': 'dxf',
+    'image/x-dxf': 'dxf',
+    'image/vnd.dwg': 'dwg',
+    'image/vnd.dwf': 'dwf',
+    'application/zip': 'zip',
+    'application/x-zip-compressed': 'zip',
+    'application/x-rar-compressed': 'rar',
+    'application/vnd.rar': 'rar',
+    'application/x-rar': 'rar',
+    'application/x-7z-compressed': '7z',
+    'application/x-tar': 'tar',
+    'application/gzip': 'gz',
+    'application/x-gzip': 'gz',
+    'application/x-gtar': 'tgz',
+    'application/x-compressed-tar': 'tgz',
+    'application/x-bzip2': 'bz2',
+    'application/x-xz': 'xz'
   };
   if (map[ct]) return map[ct];
   if (ct.endsWith('+json')) return 'json';
@@ -227,7 +273,9 @@ function familyOf(ext) {
 export async function inspectAttachmentBlob(blob, hintExt, contentTypeRaw) {
   const contentType = normalizeContentType(contentTypeRaw || blob.type || '');
   const ctExt = extFromContentType(contentType);
-  const hint = getFormat(hintExt) ? String(hintExt).toLowerCase() : (getFormat(ctExt) ? ctExt : 'txt');
+  const explicitHint = hintExt && getFormat(hintExt) ? String(hintExt).toLowerCase() : '';
+  const hintKnown = !!(explicitHint || getFormat(ctExt));
+  const hint = explicitHint || (getFormat(ctExt) ? ctExt : 'txt');
   const hintFormat = FORMATS[hint];
   const headBuf = await blob.slice(0, Math.min(blob.size, 4096)).arrayBuffer();
   const head = new Uint8Array(headBuf);
@@ -243,9 +291,10 @@ export async function inspectAttachmentBlob(blob, hintExt, contentTypeRaw) {
   });
   const result = (ext, confident, extra) => finish(ext, FORMATS[ext] || hintFormat, confident, extra);
 
-  // 1. PDF
+  // 1. PDF (PDF-compatible Illustrator files stay .ai instead of being renamed to .pdf)
   const pdfPos = findPdfMagic(head);
-  if (pdfPos >= 0 && (pdfPos <= 32 || hint === 'pdf' || contentType === 'application/pdf')) {
+  if (pdfPos >= 0 && (pdfPos <= 32 || hint === 'pdf' || hint === 'ai' || contentType === 'application/pdf')) {
+    if (hint === 'ai' || ctExt === 'ai') return finish('ai', FORMATS.ai, true);
     return finish('pdf', FORMATS.pdf, true);
   }
 
@@ -257,14 +306,55 @@ export async function inspectAttachmentBlob(blob, hintExt, contentTypeRaw) {
     return finish('svg', FORMATS.svg, true);
   }
 
-  // 3. HTML error / login pages (with one exception for HTML-disguised .xls/.xlt exports)
+  // 2b. Photoshop PSD / PSB
+  if (startsWithBytes(head, [0x38, 0x42, 0x50, 0x53])) {
+    const version = head.length >= 6 ? (head[4] << 8) | head[5] : 1;
+    const ext = hint === 'psb' || (hint !== 'psd' && version === 2) ? 'psb' : 'psd';
+    return finish(ext, FORMATS[ext], true);
+  }
+
+  // 2c. Archive signatures
+  if (head.length >= 6 && startsWithBytes(head, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07])) {
+    return finish('rar', FORMATS.rar, true);
+  }
+  if (startsWithBytes(head, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) {
+    return finish('7z', FORMATS['7z'], true);
+  }
+  if (head.length >= 2 && head[0] === 0x1f && head[1] === 0x8b) {
+    const ext = explicitHint === 'tgz' ? 'tgz' : 'gz';
+    return finish(ext, FORMATS[ext], true);
+  }
+  if (head.length >= 4 && startsWithBytes(head, [0x42, 0x5a, 0x68]) && head[3] >= 0x31 && head[3] <= 0x39) {
+    return finish('bz2', FORMATS.bz2, true);
+  }
+  if (startsWithBytes(head, [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00])) {
+    return finish('xz', FORMATS.xz, true);
+  }
+  if (head.length >= 263 && headText.slice(257, 262) === 'ustar') {
+    return finish('tar', FORMATS.tar, true);
+  }
+  if (explicitHint === 'tar') return finish('tar', FORMATS.tar, false);
+
+  // 3. HTML error / login pages (explicit .html/.htm attachments are source code, not login walls)
   const trimmed = headText.trimStart().slice(0, 1024);
   const startsHtml = /^<(?:!doctype\s+html|html|head|body)[\s>]/i.test(trimmed) ||
     (contentType === 'text/html' || contentType === 'application/xhtml+xml');
   const officeHtmlXls = (hint === 'xls' || hint === 'xlt') && /<table[\s>]/i.test(headText) && /urn:schemas-microsoft-com:office/i.test(headText);
-  if (startsHtml && !officeHtmlXls) {
+  const htmlFileHint = explicitHint === 'html' || explicitHint === 'htm';
+  if (startsHtml && !officeHtmlXls && !htmlFileHint) {
     return { ext: hint, format: hintFormat, confident: false, htmlError: true, contentType };
   }
+
+  // 3b. DXF (ASCII) — binary DXF is flagged for the renderer to explain.
+  const dxfStart = /^0\s*[\r\n]+SECTION\s*[\r\n]+2\s*[\r\n]+[A-Z0-9_]+/i.test(headText.trimStart());
+  if (explicitHint === 'dxf' || (dxfStart && /(?:ACADVER|ENTITIES|HEADER|AC10\d\d)/i.test(headText))) {
+    return finish('dxf', FORMATS.dxf, true);
+  }
+
+  // 3c. Design / CAD hints without matching binary magic (AI may be EPS-based; explained by renderer)
+  if (explicitHint === 'ai') return finish('ai', FORMATS.ai, false);
+  if (explicitHint === 'eps') return finish('eps', FORMATS.eps, false);
+  if (explicitHint === 'dwg' || explicitHint === 'dwf') return finish(explicitHint, FORMATS[explicitHint], false);
 
   // 4. OLE compound files: legacy Office + legacy WPS formats
   if (startsWithBytes(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
@@ -308,15 +398,23 @@ export async function inspectAttachmentBlob(blob, hintExt, contentTypeRaw) {
       return finish(ctExt, FORMATS[ctExt], true);
     }
     // A plain ZIP that is not OOXML (e.g. an xlsx's embedded package) keeps the hint.
+    if (hint === 'ofd') return finish('ofd', FORMATS.ofd, false);
+    if (hintFormat.kind === 'archive' || ctExt === 'zip' || hint === 'zip' || !hintKnown) {
+      return finish('zip', FORMATS.zip, true);
+    }
     return finish(hint, hintFormat, false);
   }
 
   // 6. RTF
   if (/^\s*\{\\rtf/i.test(headText)) return finish('rtf', FORMATS.rtf, true);
 
+  // 6b. Remaining archive / CAD hints (validation is left to their renderers)
+  if (hintFormat.kind === 'archive') return finish(hint, hintFormat, false);
+  if (hint === 'ofd') return finish('ofd', FORMATS.ofd, false);
+
   // 7. Text based formats
-  if (hintFormat.kind === 'text' || hintFormat.kind === 'csv') {
-    return finish(hint, hintFormat, ['txt', 'md', 'json', 'xml', 'log', 'csv', 'tsv'].includes(ctExt) || ctExt === hint);
+  if (hintFormat.kind === 'text' || hintFormat.kind === 'code' || hintFormat.kind === 'csv') {
+    return finish(hint, hintFormat, ctExt === hint);
   }
   if (hint === 'rtf' || hint === 'svg' || hintFormat.kind === 'legacy') {
     return finish(hint, hintFormat, false);

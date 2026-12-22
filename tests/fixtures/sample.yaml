@@ -1,0 +1,17 @@
+# 应用配置示例
+app:
+  name: WebAttachmentPreview
+  version: "1.0.2"
+  enabled: true
+  retry: 3
+  timeout: 12.5
+
+features:
+  - preview
+  - settings
+  - archives
+
+paths:
+  uploads: /data/uploads
+  cache: /tmp/preview-cache
+  note: '支持中文与单引号字符串'

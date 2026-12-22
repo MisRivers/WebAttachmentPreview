@@ -20,6 +20,7 @@ const MODAL_MARKUP = `
         </div>
       </div>
       <div class="ap-header-actions">
+        <button type="button" class="ap-close-btn ap-settings-btn" data-ap-settings-btn title="设置" aria-label="打开附件预览设置"></button>
         <button type="button" class="ap-mode-btn" data-ap-mode-btn>
           <span class="ap-icon-slot" data-ap-mode-icon></span>
           <span class="ap-mode-label" data-ap-mode-label>全屏</span>
@@ -72,8 +73,9 @@ export class PreviewModal {
     this.onRetry = typeof options.onRetry === 'function' ? options.onRetry : () => {};
     this.onDownload = typeof options.onDownload === 'function' ? options.onDownload : () => {};
     this.onOpenExternal = typeof options.onOpenExternal === 'function' ? options.onOpenExternal : () => {};
+    this.onOpenSettings = typeof options.onOpenSettings === 'function' ? options.onOpenSettings : null;
     this.onKeyDown = null;
-    this.mode = 'fixed';
+    this.mode = options.initialMode === 'fullscreen' ? 'fullscreen' : 'fixed';
     this.destroyed = false;
     this.toastTimer = null;
     this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -81,7 +83,8 @@ export class PreviewModal {
     this._build();
     this._lockScroll();
     this._bind();
-    this._setModeUi('fixed');
+    this.root.dataset.mode = this.mode;
+    this._setModeUi(this.mode);
     this.dialog.focus({ preventScroll: true });
     const reveal = () => {
       if (!this.destroyed) this.root.classList.add('ap-visible');
@@ -132,6 +135,7 @@ export class PreviewModal {
     this.typeEl = this.shadowRoot.querySelector('[data-ap-type]');
     this.dotEl = this.shadowRoot.querySelector('[data-ap-dot]');
     this.sizeEl = this.shadowRoot.querySelector('[data-ap-size]');
+    this.settingsBtn = this.shadowRoot.querySelector('[data-ap-settings-btn]');
     this.modeBtn = this.shadowRoot.querySelector('[data-ap-mode-btn]');
     this.modeIconEl = this.shadowRoot.querySelector('[data-ap-mode-icon]');
     this.modeLabelEl = this.shadowRoot.querySelector('[data-ap-mode-label]');
@@ -158,6 +162,8 @@ export class PreviewModal {
     this.toastTextEl = this.shadowRoot.querySelector('[data-ap-toast-text]');
 
     this.closeBtn.appendChild(icon('close', 17));
+    this.settingsBtn.appendChild(icon('settings', 16));
+    this.settingsBtn.hidden = !this.onOpenSettings;
     this.modeIconEl.appendChild(icon('expand', 16));
     this.errorIconEl.appendChild(icon('alert', 28));
     this.downloadIconEl.appendChild(icon('download', 17));
@@ -189,7 +195,10 @@ export class PreviewModal {
   _bind() {
     this._onCloseClick = () => this.requestClose('button');
     this._onBackdropClick = () => {
-      if (this.mode === 'fixed') this.requestClose('backdrop');
+      if (this.mode === 'fixed' && this.options.closeOnBackdrop !== false) this.requestClose('backdrop');
+    };
+    this._onSettingsClick = () => {
+      if (this.onOpenSettings) this.onOpenSettings();
     };
     this._onModeClick = () => this.toggleMode();
     this._onDownloadClick = () => {
@@ -198,6 +207,7 @@ export class PreviewModal {
     };
     this._onCancelClick = () => this.requestClose('cancel');
     this.closeBtn.addEventListener('click', this._onCloseClick);
+    this.settingsBtn.addEventListener('click', this._onSettingsClick);
     this.backdrop.addEventListener('click', this._onBackdropClick);
     this.modeBtn.addEventListener('click', this._onModeClick);
     this.downloadBtn.addEventListener('click', this._onDownloadClick);
@@ -407,6 +417,7 @@ export class PreviewModal {
     if (this.toastTimer) clearTimeout(this.toastTimer);
     document.removeEventListener('keydown', this._handleKeyDown, true);
     this.closeBtn.removeEventListener('click', this._onCloseClick);
+    this.settingsBtn.removeEventListener('click', this._onSettingsClick);
     this.backdrop.removeEventListener('click', this._onBackdropClick);
     this.modeBtn.removeEventListener('click', this._onModeClick);
     this.downloadBtn.removeEventListener('click', this._onDownloadClick);

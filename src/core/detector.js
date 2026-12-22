@@ -2,7 +2,9 @@
 // The visible page text always wins over the download URL's own filename.
 
 import { IMAGE_EXTS, UNKNOWN_FORMAT, getFormat } from './formats.js';
+import { shouldInterceptAttachment } from './settings.js';
 import {
+  cleanDisplayLine,
   ensureExtension,
   extractAnchorTextInfo,
   extractFilenameFromText,
@@ -12,6 +14,24 @@ import {
   isGenericText,
   stripLeadingLabels
 } from './filename.js';
+
+// Extensions that also occur in ordinary prose/titles (e.g. "Node.js 教程").
+// A filename hint from link text or title/aria attributes is only trusted when the text
+// is actually the filename itself (allowing download labels / trailing action words).
+const WEAK_TEXT_EXTS = new Set([
+  'txt', 'md', 'json', 'xml', 'log', 'yaml', 'yml', 'toml', 'ini', 'conf', 'cfg', 'env',
+  'properties', 'lrc', 'srt', 'vtt',
+  'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'vue', 'svelte', 'html', 'htm', 'css', 'scss', 'less',
+  'py', 'java', 'cpp', 'hpp', 'cs', 'go', 'rs', 'php', 'rb', 'swift', 'kt', 'kts', 'scala',
+  'sh', 'bash', 'zsh', 'bat', 'cmd', 'ps1', 'sql', 'lua', 'r', 'dart', 'diff', 'patch',
+  'graphql', 'proto', 'pl', 'ai'
+]);
+
+// These extensions double as real country / generic top-level domains (example.ai, example.sh).
+// They need an exact URL extension or an explicit download marker; a plain domain-looking link
+// must stay a normal navigation link.
+const TLD_LIKE_EXTS = new Set(['ai', 'sh', 'pl', 'rs', 'zip', 'md']);
+const BRAND_JS_RE = /^(?:node|next|nuxt|vue|react|angular|three|d3|express|nest|alpine|ember|backbone|moment|chart|p5|pixi|socket|electron|vite|webpack|rollup|esbuild|babel|tailwind|jquery)\.js$/i;
 
 const DATA_URL_ATTRS = [
   'data-url', 'data-href', 'data-src', 'data-file-url', 'data-download-url',
@@ -138,6 +158,37 @@ function looksLikeDownloadEndpoint(url) {
 
 function looksLikeNonAttachmentText(text) {
   return /(?:客户端|安装包|安装程序|浏览器|播放器|插件|软件下载|应用下载|app\s*下载|立即体验|注册|登录)/i.test(String(text || ''));
+}
+
+/** True when the URL looks like a regular web page navigation rather than a downloadable file. */
+function looksLikeWebPageUrl(href) {
+  try {
+    const url = new URL(href);
+    const path = url.pathname.replace(/\/+$/, '');
+    if (!path) return true;
+    return /\.(?:html?|shtml|xhtml|php|aspx?|jsp|do|action)$/i.test(path);
+  } catch {
+    return false;
+  }
+}
+
+function isExplicitFilenameText(rawText, fileName) {
+  const name = String(fileName || '').trim().toLowerCase();
+  if (!name) return false;
+  let s = String(rawText || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return false;
+  if (s.toLowerCase() === name) return true;
+  s = stripLeadingLabels(s);
+  for (let i = 0; i < 2; i += 1) {
+    const next = s
+      .replace(/\s*(?:点击|立即|免费|在线|直接)?(?:下载|查看|预览|打开|阅读|获取)(?:附件|文件|文档)?\s*$/, '')
+      .replace(/\s*(?:download|view|open|preview)(?:\s+(?:file|attachment))?\s*$/i, '')
+      .replace(/[\s"'“”‘’《》【】\[\]()（）<>·•|｜,，;；:：]+$/g, '')
+      .trim();
+    if (next === s) break;
+    s = next;
+  }
+  return s.toLowerCase() === name;
 }
 
 function collectContextFileCandidates(scope, anchor) {
@@ -290,6 +341,23 @@ export function identifyAttachment(anchor) {
 
   const textInfo = extractAnchorTextInfo(anchor);
   const hasDownloadAttr = anchor.hasAttribute('download');
+  const downloadEndpoint = looksLikeDownloadEndpoint(resolved.href);
+  const webPageUrl = looksLikeWebPageUrl(resolved.href);
+  // Normal navigation links (.html/, /post/123, etc.) are never treated as attachments unless
+  // the link explicitly asks for a download. This prevents article links surrounded by nearby
+  // attachment filenames from being swallowed by the preview.
+  if (webPageUrl && !downloadEndpoint && !hasDownloadAttr) return null;
+
+  // Link text such as "Node.js 教程" is a title, not the filename "Node.js".
+  if (textInfo.hadFile && textInfo.file && WEAK_TEXT_EXTS.has(textInfo.file.ext) &&
+      (!isExplicitFilenameText(textInfo.raw, textInfo.file.name) || BRAND_JS_RE.test(textInfo.file.name))) {
+    const displayText = cleanDisplayLine(textInfo.raw, 160);
+    textInfo.hadFile = false;
+    textInfo.file = null;
+    textInfo.text = displayText;
+    textInfo.generic = !displayText || isGenericText(displayText);
+  }
+
   const downloadRaw = anchor.getAttribute('download') || '';
   const titleRaw = anchor.getAttribute('title') || '';
   const ariaRaw = anchor.getAttribute('aria-label') || '';
@@ -304,15 +372,17 @@ export function identifyAttachment(anchor) {
 
   const downloadFile = downloadRaw ? extractFilenameFromText(downloadRaw) : null;
   const dataFile = dataRaw ? extractFilenameFromText(dataRaw) : null;
-  const titleFile = extractFilenameFromText(titleRaw);
-  const ariaFile = extractFilenameFromText(ariaRaw);
+  let titleFile = extractFilenameFromText(titleRaw);
+  let ariaFile = extractFilenameFromText(ariaRaw);
+  if (titleFile && WEAK_TEXT_EXTS.has(titleFile.ext) && !isExplicitFilenameText(titleRaw, titleFile.name)) titleFile = null;
+  if (ariaFile && WEAK_TEXT_EXTS.has(ariaFile.ext) && !isExplicitFilenameText(ariaRaw, ariaFile.name)) ariaFile = null;
 
   const contextFile = textInfo.hadFile ? null : findContextFilename(anchor);
+  const canUseContextFile = downloadEndpoint || (hasDownloadAttr && !webPageUrl);
 
   let baseName = '';
   let extHint = '';
   let source = '';
-  const downloadEndpoint = looksLikeDownloadEndpoint(resolved.href);
 
   if (textInfo.hadFile) {
     baseName = textInfo.file.name;
@@ -327,13 +397,13 @@ export function identifyAttachment(anchor) {
         baseName = textInfo.text;
         extHint = extPick.ext;
         source = 'link-text';
-      } else if (contextFile) {
+      } else if (contextFile && canUseContextFile) {
         baseName = contextFile.name;
         extHint = contextFile.ext;
         source = 'context';
-      } else if (downloadEndpoint && !looksLikeNonAttachmentText(textInfo.text)) {
-        // No extension anywhere on the page, but the URL clearly looks like a download
-        // endpoint: preview it and determine the real format from the response bytes.
+      } else if ((downloadEndpoint || (hasDownloadAttr && !webPageUrl)) && !looksLikeNonAttachmentText(textInfo.text)) {
+        // No extension anywhere on the page, but the link is clearly a download:
+        // preview it and determine the real format from the response bytes.
         baseName = textInfo.text;
         extHint = '';
         source = 'link-text';
@@ -342,7 +412,7 @@ export function identifyAttachment(anchor) {
       }
     } else {
       // Generic link text: "下载", "预览", icon only, etc.
-      if (contextFile) {
+      if (contextFile && canUseContextFile) {
         baseName = contextFile.name;
         extHint = contextFile.ext;
         source = 'context';
@@ -357,7 +427,7 @@ export function identifyAttachment(anchor) {
         if (!extPick) {
           // Unknown extension: only try download-endpoint links when the page gives us a
           // real attachment name nearby (e.g. a title span next to a "下载" button).
-          if (!downloadEndpoint) return null;
+          if (!canUseContextFile) return null;
           const fallbackNamed = [
             ['context', plainContext],
             ['data-attr', dataFile ? dataFile.name : plainData],
@@ -389,6 +459,17 @@ export function identifyAttachment(anchor) {
 
   const formatHint = extHint ? getFormat(extHint) : UNKNOWN_FORMAT;
   if (!formatHint) return null;
+
+  // .html/.htm links are overwhelmingly normal web navigation; only preview them as source
+  // code when the link clearly marks a downloadable file.
+  if ((extHint === 'html' || extHint === 'htm') && !downloadEndpoint && !hasDownloadAttr && !dataFile) {
+    return null;
+  }
+
+  // Extensions that double as TLDs need a file-like URL or explicit download marker.
+  if (TLD_LIKE_EXTS.has(extHint) && !downloadEndpoint && !hasDownloadAttr && !dataFile && urlInfo.ext !== extHint) {
+    return null;
+  }
 
   // Ordinary image links are left alone; only intercept when the page clearly marks an image attachment.
   if (IMAGE_EXTS.has(extHint)) {
@@ -450,6 +531,7 @@ export function installAttachmentInterceptor(onPreview) {
     if (!anchor || isInsideIgnoredTree(anchor)) return;
     const info = identifyAttachment(anchor);
     if (!info) return;
+    if (!shouldInterceptAttachment(info)) return; // disabled / out of domain scope / format off: native click
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();

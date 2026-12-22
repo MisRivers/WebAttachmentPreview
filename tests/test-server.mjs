@@ -1,6 +1,8 @@
 import http from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
+import { ALL_FORMAT_EXTS } from '../src/core/settings.js';
+import { buildFormatSample } from './format-fixtures.mjs';
 
 export const MIME_BY_EXT = {
   '.pdf': 'application/pdf',
@@ -23,7 +25,32 @@ export const MIME_BY_EXT = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
-  '.html': 'text/html; charset=utf-8'
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+  '.avif': 'image/avif',
+  '.svg': 'image/svg+xml; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.py': 'text/x-python; charset=utf-8',
+  '.yaml': 'application/yaml; charset=utf-8',
+  '.diff': 'text/plain; charset=utf-8',
+  '.tsv': 'text/tab-separated-values; charset=utf-8',
+  '.bz2': 'application/x-bzip2',
+  '.xz': 'application/x-xz',
+  '.psd': 'image/vnd.adobe.photoshop',
+  '.ai': 'application/illustrator',
+  '.dxf': 'application/dxf',
+  '.zip': 'application/zip',
+  '.rar': 'application/vnd.rar',
+  '.7z': 'application/x-7z-compressed',
+  '.tar': 'application/x-tar',
+  '.gz': 'application/gzip',
+  '.tgz': 'application/x-gtar',
+  '.dwg': 'image/vnd.dwg',
+  '.dwf': 'application/vnd.dwf',
+  '.eps': 'application/postscript'
 };
 
 const DOWNLOAD_MAP = {
@@ -52,7 +79,30 @@ const DOWNLOAD_MAP = {
   govpptx: 'gov-ppt.pptx',
   enc: 'encrypted-sample.docx',
   sf: 'standard-font.pdf',
-  cmap: 'cmap-cjk.pdf'
+  cmap: 'cmap-cjk.pdf',
+  js: 'sample.js',
+  py: 'sample.py',
+  html: 'sample.html',
+  yaml: 'sample.yaml',
+  diff: 'sample.diff',
+  psd: 'sample.psd',
+  ai: 'sample.ai',
+  dxf: 'sample.dxf',
+  zip: 'sample.zip',
+  rar: 'sample.rar',
+  '7z': 'sample.7z',
+  tar: 'sample.tar',
+  tgz: 'sample.tar.gz',
+  gz: 'sample.gz',
+  dwg: 'sample.dwg',
+  eps: 'sample.eps',
+  bz2: 'sample.bz2',
+  xz: 'sample.xz',
+  jpg: 'sample.jpg',
+  webp: 'sample.webp',
+  gif: 'sample.gif',
+  bmp: 'sample.bmp',
+  avif: 'sample.avif'
 };
 
 function send(res, status, body, headers = {}) {
@@ -131,6 +181,28 @@ export function createMainServer({ fixturesDir, harnessPath, crossBase = '' }) {
     }
     if (pathname === '/about.html') {
       send(res, 200, '<!doctype html><meta charset="utf-8"><title>关于</title><h1>关于系统</h1>', { 'Content-Type': 'text/html; charset=utf-8' });
+      return;
+    }
+    if (pathname.startsWith('/download/format/')) {
+      let ext = '';
+      try {
+        ext = decodeURIComponent(pathname.slice('/download/format/'.length)).replace(/\/+$/, '').toLowerCase();
+      } catch {
+        ext = '';
+      }
+      if (!ext || !ALL_FORMAT_EXTS.includes(ext)) {
+        send(res, 404, 'Unknown format', { 'Content-Type': 'text/plain; charset=utf-8' });
+        return;
+      }
+      const sample = buildFormatSample(fixturesDir, ext);
+      if (!sample) {
+        send(res, 404, 'Missing format sample', { 'Content-Type': 'text/plain; charset=utf-8' });
+        return;
+      }
+      send(res, 200, sample.buffer, {
+        'Content-Type': sample.contentType,
+        'Content-Disposition': `attachment; filename="format_sample.${ext}"`
+      });
       return;
     }
     if (pathname === '/download') {

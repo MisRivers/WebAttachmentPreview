@@ -61,14 +61,15 @@ function makeToolButton(iconName, title, onClick, extraClass = '') {
   return button;
 }
 
-export async function renderPdfViewer({ bytes, container }) {
+export async function renderPdfViewer({ bytes, container, pdfMode }) {
   ensurePdfWorker();
 
   let destroyed = false;
   let loadingTask = null;
   let pdfDoc = null;
   let numPages = 0;
-  let viewMode = 'continuous';
+  const initialSingle = pdfMode === 'single';
+  let viewMode = initialSingle ? 'single' : 'continuous';
   let currentPage = 1;
   let zoomFactor = 1;
   let fitScale = 1;
@@ -112,21 +113,22 @@ export async function renderPdfViewer({ bytes, container }) {
 
   const continuousBtn = h('button', {
     type: 'button',
-    class: 'ap-mode-seg ap-active',
+    class: `ap-mode-seg${initialSingle ? '' : ' ap-active'}`,
     title: '连续多页显示',
     'aria-label': '连续多页显示',
-    'aria-pressed': 'true',
+    'aria-pressed': initialSingle ? 'false' : 'true',
     onclick: () => setViewMode('continuous')
   }, '连续');
   const singleBtn = h('button', {
     type: 'button',
-    class: 'ap-mode-seg',
+    class: `ap-mode-seg${initialSingle ? ' ap-active' : ''}`,
     title: '单页显示',
     'aria-label': '单页显示',
-    'aria-pressed': 'false',
+    'aria-pressed': initialSingle ? 'true' : 'false',
     onclick: () => setViewMode('single')
   }, '单页');
   const modeSwitch = h('div', { class: 'ap-mode-switch', role: 'group', 'aria-label': 'PDF 显示模式' }, continuousBtn, singleBtn);
+  const hintEl = h('span', { class: 'ap-tb-hint' }, initialSingle ? '← → 翻页 · 单页模式' : '← → 翻页 · 滚轮连续浏览');
 
   const toolbar = h(
     'div',
@@ -141,7 +143,7 @@ export async function renderPdfViewer({ bytes, container }) {
     h(
       'div',
       { class: 'ap-tb-group ap-pdf-actions' },
-      h('span', { class: 'ap-tb-hint' }, '← → 翻页 · 滚轮连续浏览'),
+      hintEl,
       modeSwitch,
       zoomOutBtn,
       zoomLabelBtn,
@@ -158,7 +160,7 @@ export async function renderPdfViewer({ bytes, container }) {
   const pill = h('div', { class: 'ap-viewer-pill' }, pillSpinner, pillText);
   pill.hidden = true;
 
-  const viewer = h('div', { class: 'ap-viewer ap-pdf', 'data-pdf-mode': 'continuous' }, toolbar, scrollEl, pill);
+  const viewer = h('div', { class: 'ap-viewer ap-pdf', 'data-pdf-mode': viewMode }, toolbar, scrollEl, pill);
   container.appendChild(viewer);
 
   // ----- Helpers -----
@@ -184,6 +186,7 @@ export async function renderPdfViewer({ bytes, container }) {
     singleBtn.classList.toggle('ap-active', !continuous);
     singleBtn.setAttribute('aria-pressed', continuous ? 'false' : 'true');
     viewer.dataset.pdfMode = viewMode;
+    hintEl.textContent = continuous ? '← → 翻页 · 滚轮连续浏览' : '← → 翻页 · 单页模式';
   }
 
   function updateNavState() {
@@ -656,6 +659,7 @@ export async function renderPdfViewer({ bytes, container }) {
     if (destroyed) return { destroy() {}, handleKeyDown: () => false, onShow() {} };
     applyLayout();
     updateModeButtons();
+    if (viewMode === 'single') markCurrentPage();
     syncNav(true);
     updateNavState();
   } catch (error) {
