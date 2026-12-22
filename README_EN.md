@@ -30,7 +30,7 @@ Many government portals, enterprise document centers and content platforms only 
 - **Broad format coverage**: PDF, Word, Excel, PowerPoint, WPS, legacy Office, source code/config, images, PSD/AI/EPS, DXF/DWG/DWF, ZIP/TAR.GZ/RAR/7Z/BZ2/XZ and more — 108 controlled formats across 11 categories.
 - **No false positives on normal navigation**: article links, `.html` pages, multi-level routes and "View details" links stay native even when attachment filenames appear nearby.
 - **Offline and self-contained**: the full offline version bundles every parser, renderer, font, CMap and archive decoder into a single ~6.34 MB userscript — no CDN, no file uploads, no data collection.
-- **Two builds available**: besides the full offline single-file script, a **lite `@require` version** is provided (entry script ~0.52 MB, about 26% of the 2 MB code-length limit). Heavy PDF and Office dependencies are split into version-pinned remote chunks loaded from jsDelivr via `@require`, making it suitable for Greasy Fork and other platforms with a 2,097,152-character script limit.
+- **Two builds available**: besides the full offline single-file script, a **lite `@require` version** is provided (entry script ~0.52 MB, about 26% of the 2 MB code-length limit). Heavy PDF and Office dependencies are split into version-pinned remote chunks loaded from jsDelivr via `@require` with `#sha256=` SRI integrity hashes, so the script can be imported directly into Greasy Fork and other platforms with a 2,097,152-character script limit.
 - **Style isolation and CSP support**: both the preview modal and settings panel live in isolated Shadow DOM roots and work on pages with `style-src 'none'`.
 - **Visual settings center**: opened from the script manager menu or the gear button in the preview header; manage allow/block lists, one-click current wildcard domain, per-category format toggles, preview behavior and JSON import/export.
 - **Login-aware and fault tolerant**: same-origin cookies are sent automatically; cross-origin attachments use `GM_xmlhttpRequest` with credentials and Referer; encrypted, corrupt, empty, oversized or disabled-format files get clear messages and keep the download action.
@@ -43,7 +43,7 @@ Many government portals, enterprise document centers and content platforms only 
 | Build | Entry file | Entry size | Dependency loading | Best for |
 | --- | --- | --- | --- | --- |
 | Full offline | `dist/attachment-preview.user.js` | ~6.34 MB | Everything bundled; no CDN requests | Local Tampermonkey / ScriptCat install, offline or intranet use, direct GitHub install |
-| Lite `@require` | `dist/attachment-preview.require.user.js` | ~0.52 MB | `@require` loads version-pinned PDF / Office chunks from jsDelivr | Greasy Fork and platforms limiting script code to 2,097,152 characters; fast import |
+| Lite `@require` | `dist/attachment-preview.require.user.js` | ~0.52 MB | `@require` loads version-pinned PDF / Office chunks from jsDelivr with `#sha256=` SRI hashes | Greasy Fork and platforms limiting script code to 2,097,152 characters; fast import |
 
 Both builds have identical features. Enable **only one** of them.
 
@@ -55,8 +55,8 @@ Both builds have identical features. Enable **only one** of them.
 
 ### Install the Lite `@require` Build (for Greasy Fork)
 
-1. Open [attachment-preview.require.user.js](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js) or import it into Greasy Fork. The entry script is ~532.8 KB (545,565 bytes, about 26% of Greasy Fork's 2,097,152-character limit), avoiding the "code too long" import error.
-2. The metadata declares two `@require` entries pinned to tag `v1.0.2` via jsDelivr; the userscript manager downloads them during installation:
+1. Open [attachment-preview.require.user.js](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js) or import it into Greasy Fork. The entry script is ~533.1 KB (545,900 bytes, about 26% of Greasy Fork's 2,097,152-character limit), avoiding the "code too long" import error.
+2. The metadata declares two `@require` entries pinned to tag `v1.0.2` via jsDelivr, each carrying a `#sha256=` SRI integrity hash computed from the final vendor chunk bytes; this satisfies Greasy Fork's validation for external scripts outside its allowlist, and the userscript manager downloads them during installation:
    - `dist/vendor/attachment-preview-pdf.js` (~3.26 MB): pdf.js, worker and Chinese CMap / standard font assets
    - `dist/vendor/attachment-preview-office.js` (~2.65 MB): docx-preview, mammoth, SheetJS, JSZip, ppt-codec, @mdgate/ppt, @aiden0z/pptx-renderer and ECharts
 3. Code, PSD, AI, EPS, DXF, DWG, DWF, RAR / 7Z / BZ2 / XZ parsers and the settings center are built into the entry script; PDF / DOCX / XLSX / PPT previews use the remote chunks. If jsDelivr or GitHub is unreachable, those previews show a "remote dependency not loaded" message; retry after refreshing or switch to the full offline build.
@@ -78,7 +78,7 @@ Clone or download this repository and run `npm install && npm run build`. The bu
 - `dist/attachment-preview.require.user.js` (lite `@require` entry)
 - `dist/vendor/attachment-preview-pdf.js` and `dist/vendor/attachment-preview-office.js` (remote dependency chunks for the lite build)
 
-Add or import the desired entry script from the Tampermonkey / ScriptCat dashboard. For local lite-build testing, keep `dist/vendor/` in the same repository layout; published lite builds load the matching tag from jsDelivr via `@require`.
+Add or import the desired entry script from the Tampermonkey / ScriptCat dashboard. For local lite-build testing, keep `dist/vendor/` in the same repository layout; published lite builds load the matching tag from jsDelivr via `@require` (the URLs carry `#sha256=` SRI hashes, so Greasy Fork accepts the script and userscript managers verify dependency integrity on load).
 
 ## Quick Start
 
@@ -448,7 +448,7 @@ npm test             # unit tests + end-to-end tests
 npm run fixtures     # regenerate test fixtures (Word / Excel / PPT / PDF / new formats)
 ```
 
-- Build script: `scripts/build.mjs`, uses esbuild to produce IIFE outputs, inlines CSS as text (`.css: 'text'` loader), writes the metadata banner to the output header, reads the version from `package.json` (currently `1.0.2`), and injects `__APP_VERSION__` into the settings panel via `define`. Each `npm run build` builds the full offline script, PDF vendor chunk, Office vendor chunk and lite `@require` entry, then asserts the lite entry stays below Greasy Fork's 2,097,152-byte limit and contains no accidentally bundled heavy dependencies.
+- Build script: `scripts/build.mjs`, uses esbuild to produce IIFE outputs, inlines CSS as text (`.css: 'text'` loader), writes the metadata banner to the output header, reads the version from `package.json` (currently `1.0.2`), and injects `__APP_VERSION__` into the settings panel via `define`. Each `npm run build` builds the full offline script, PDF vendor chunk, Office vendor chunk and lite `@require` entry: it computes SHA-256 from the final vendor bytes and appends `#sha256=` SRI hashes to the `@require` URLs (Greasy Fork only accepts external scripts outside its allowlist when they carry an SRI hash), then asserts the lite entry stays below Greasy Fork's 2,097,152-byte limit and contains no accidentally bundled heavy dependencies.
 - Lite build implementation: `src/require/pdf-vendor.js` and `src/require/office-vendor.js` publish dependencies onto a shared `__WEB_ATTACHMENT_PREVIEW_DEPS__` global; virtual modules under `src/require/shims/` replace `pdfjs-dist`, `docx-preview`, `mammoth`, `xlsx`, `ppt-codec`, `@mdgate/ppt`, `@aiden0z/pptx-renderer` and `virtual:pdf-assets` inside the lite entry, lazily reading the remote dependencies and returning a clear error if they are missing.
 - PDF assets: reads `node_modules/pdfjs-dist/cmaps` and `standard_fonts` at build time, gzips and base64-encodes them into the virtual module `virtual:pdf-assets`, cached at `.cache/pdf-assets-module.js`; embedded into the full script or the PDF vendor chunk depending on the build.
 - Tests: `playwright-core` drives local Edge (`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`), injects the built userscript with `page.addInitScript`, and verifies against `tests/harness.html` and real/synthetic samples in `tests/fixtures`. Currently 42 unit tests and 43 browser end-to-end tests cover packaging metadata plus lite-build size/vendor checks, lite-build vendor rendering and missing-dependency fallback, PDF, Office / WPS / legacy formats, login sessions, CSP, mobile viewport, settings panel, false-positive regressions, code / PSD / AI / EPS / DWG / DXF / RAR / 7Z / BZ2 / XZ / DWF and previews for every sample in the 11-category / 108-format matrix.
@@ -553,7 +553,7 @@ dist/
   - Added master switch, default window size, PDF default view, close-on-backdrop and large-file preview limit; added `GM_getValue` / `GM_setValue` / `GM_registerMenuCommand` grants and cross-site persistence.
   - Expanded formats to 11 categories / 108 formats: code/config syntax highlighting, PSD/PSB, PDF-compatible AI, EPS vector subset rendering, DXF 2D viewer, DWG embedded preview thumbnails, DWF / DWFx package directory, ZIP/TAR/GZ/TAR.GZ/TGZ/RAR4/RAR5/7Z directory indexes, BZ2/XZ decompression and TAR.BZ2/TAR.XZ directory previews.
   - Fixed false positives on normal article/navigation links when attachment filenames appear nearby, with web-page URL, weak-extension and brand/domain-name guards.
-  - Added a lite `@require` entry script `dist/attachment-preview.require.user.js` (~0.52 MB, below Greasy Fork's 2,097,152-character code limit): pdf.js / PDF assets and heavy Office dependencies are split into `dist/vendor/attachment-preview-pdf.js` (~3.26 MB) and `attachment-preview-office.js` (~2.65 MB), loaded via jsDelivr `@require` pinned to tag `v1.0.2`; the full offline single-file build remains available.
+  - Added a lite `@require` entry script `dist/attachment-preview.require.user.js` (~0.52 MB, below Greasy Fork's 2,097,152-character code limit): pdf.js / PDF assets and heavy Office dependencies are split into `dist/vendor/attachment-preview-pdf.js` (~3.26 MB) and `attachment-preview-office.js` (~2.65 MB), loaded via jsDelivr `@require` pinned to tag `v1.0.2` with automatically generated `#sha256=` SRI hashes on both `@require` URLs so Greasy Fork's external-script validation passes; the full offline single-file build remains available.
 - **1.0.1**
   - Fixed JSZip-based previews hanging in ScriptCat due to its `setImmediate` implementation via the timer shim.
   - Switched PPTX to high-fidelity `@aiden0z/pptx-renderer` and DOCX to real paged `docx-preview`.

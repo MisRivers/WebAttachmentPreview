@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import {
   readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, statSync
 } from 'node:fs';
@@ -91,7 +92,8 @@ const fullMetadata = `// ==UserScript==
 
 `;
 
-const requireMetadata = `// ==UserScript==
+function buildRequireMetadata({ pdfSha256, officeSha256 }) {
+  return `// ==UserScript==
 // @name         网页附件弹窗预览（轻量版）
 // @namespace    ${REPO_WEB}
 // @version      ${pkg.version}
@@ -103,8 +105,8 @@ const requireMetadata = `// ==UserScript==
 // @supportURL   ${REPO_WEB}/issues
 // @downloadURL  ${RAW_BASE}/dist/attachment-preview.require.user.js
 // @updateURL    ${RAW_BASE}/dist/attachment-preview.require.user.js
-// @require      ${REQUIRE_BASE}/attachment-preview-pdf.js
-// @require      ${REQUIRE_BASE}/attachment-preview-office.js
+// @require      ${REQUIRE_BASE}/attachment-preview-pdf.js#sha256=${pdfSha256}
+// @require      ${REQUIRE_BASE}/attachment-preview-office.js#sha256=${officeSha256}
 // @tag          附件预览
 // @tag          文档预览
 // @tag          PDF
@@ -127,9 +129,15 @@ const requireMetadata = `// ==UserScript==
 //   PDF 引擎（pdf.js + worker + CMap/标准字体）与 Office 渲染依赖（docx-preview / mammoth / xlsx /
 //   ppt-codec / @mdgate/ppt / @aiden0z/pptx-renderer + ECharts 等）通过 @require 从本仓库 v${pkg.version}
 //   标签的 dist/vendor/ 远程加载；其余解析器（代码/PSD/EPS/DXF/DWG/DWF/压缩包等）与设置中心内置于本脚本。
-//   完整离线单文件版请使用 dist/attachment-preview.user.js。
+//   两条 @require 均附带构建时生成的 #sha256= SRI 校验值：Greasy Fork 允许带 SRI 哈希的未收录外部脚本，
+//   脚本管理器也会在加载时校验依赖完整性。完整离线单文件版请使用 dist/attachment-preview.user.js。
 
 `;
+}
+
+function sha256Hex(content) {
+  return createHash('sha256').update(content).digest('hex');
+}
 
 function pdfAssetsPlugin() {
   return {
@@ -215,7 +223,7 @@ await buildOutput({
 });
 
 // 2. Remote @require dependency chunks (pinned by version tag on jsDelivr).
-await buildOutput({
+const vendorPdfResult = await buildOutput({
   label: 'vendor pdf',
   entryPoint: join(root, 'src', 'require', 'pdf-vendor.js'),
   outFile: join(root, 'dist', 'vendor', 'attachment-preview-pdf.js'),
@@ -223,7 +231,7 @@ await buildOutput({
   plugins: [pdfAssetsPlugin()]
 });
 
-await buildOutput({
+const vendorOfficeResult = await buildOutput({
   label: 'vendor office',
   entryPoint: join(root, 'src', 'require', 'office-vendor.js'),
   outFile: join(root, 'dist', 'vendor', 'attachment-preview-office.js'),
@@ -231,11 +239,17 @@ await buildOutput({
 });
 
 // 3. Lightweight userscript entry that consumes the @require chunks.
+//    SRI hashes are computed from the exact vendor bytes produced above; Greasy Fork accepts
+//    external scripts that are not on its allowlist only when the @require URL carries an SRI hash.
+const pdfSha256 = sha256Hex(vendorPdfResult.code);
+const officeSha256 = sha256Hex(vendorOfficeResult.code);
+console.log(`[build] @require SRI: pdf sha256=${pdfSha256} office sha256=${officeSha256}`);
+
 const requireResult = await buildOutput({
   label: 'require lite',
   entryPoint: join(root, 'src', 'main.js'),
   outFile: join(root, 'dist', 'attachment-preview.require.user.js'),
-  banner: requireMetadata,
+  banner: buildRequireMetadata({ pdfSha256, officeSha256 }),
   plugins: [requireShimPlugin()],
   metafile: true
 });

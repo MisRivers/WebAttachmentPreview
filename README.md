@@ -30,7 +30,7 @@
 - **格式覆盖完整**：PDF、Word、Excel、PPT、WPS、旧版 Office、代码/配置、图片、PSD/AI/EPS、DXF/DWG/DWF、ZIP/TAR.GZ/RAR/7Z/BZ2/XZ 等 11 大分类 108 种受控格式。
 - **普通网页不误判**：正文附近存在附件时，普通文章链接、`.html` 页面、多级路由链接与「查看详情」等导航链接保持原生跳转，不会误弹预览。
 - **离线自包含**：完整离线版将全部解析器、渲染器、字体、CMap 与压缩解码器打包进单个约 6.34 MB 的用户脚本，不依赖 CDN、不上传文件、不收集数据。
-- **两种构建可选**：除完整离线单文件版外，另提供**轻量 @require 版**（入口约 0.52 MB，约为 2 MB 代码长度上限的 26%）；PDF 与 Office 大依赖拆分为同版本远程包，通过 jsDelivr `@require` 加载，适合 Greasy Fork 等有 2 MB 代码长度限制的平台。
+- **两种构建可选**：除完整离线单文件版外，另提供**轻量 @require 版**（入口约 0.52 MB，约为 2 MB 代码长度上限的 26%）；PDF 与 Office 大依赖拆分为同版本远程包，通过附带 `#sha256=` SRI 完整性校验的 jsDelivr `@require` 加载，可直接导入 Greasy Fork 等有 2 MB 代码长度限制的平台。
 - **样式隔离与 CSP 兼容**：预览弹窗和设置面板均在独立 Shadow DOM 中渲染，支持 `style-src 'none'` 的严格 CSP 页面。
 - **可视化设置中心**：在脚本管理器菜单或预览右上角齿轮打开；白/黑名单、一键添加当前泛域名、分类格式开关、预览行为、JSON 导入导出全部可视化配置。
 - **登录态与异常兼容**：同源 Cookie 自动携带；跨域附件通过 `GM_xmlhttpRequest` 携带凭据与 Referer；加密、损坏、空文件、大文件、格式关闭都有明确提示并保留下载。
@@ -43,7 +43,7 @@
 | 版本 | 入口文件 | 入口大小 | 依赖加载方式 | 适用场景 |
 | --- | --- | --- | --- | --- |
 | 完整离线版 | `dist/attachment-preview.user.js` | 约 6.34 MB | 全部依赖内置，不请求 CDN | Tampermonkey / ScriptCat 本地安装、离线或内网环境、GitHub 直装 |
-| 轻量 @require 版 | `dist/attachment-preview.require.user.js` | 约 0.52 MB | `@require` 从 jsDelivr 加载同版本 PDF / Office 依赖包 | Greasy Fork 等限制脚本代码不超过 2,097,152 字符的平台、希望快速导入脚本 |
+| 轻量 @require 版 | `dist/attachment-preview.require.user.js` | 约 0.52 MB | `@require` 从 jsDelivr 加载带 `#sha256=` SRI 校验的同版本 PDF / Office 依赖包 | Greasy Fork 等限制脚本代码不超过 2,097,152 字符的平台、希望快速导入脚本 |
 
 两个版本功能一致，请**二选一启用**，不要同时开启。
 
@@ -55,8 +55,8 @@
 
 ### 安装轻量 @require 版（适合 Greasy Fork）
 
-1. 打开 [attachment-preview.require.user.js](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js) 安装或导入 Greasy Fork。入口脚本约 532.8 KB（545,565 字节，约为 Greasy Fork 2,097,152 字符上限的 26%），不会出现“Code过长”导入失败。
-2. 脚本头声明了两条 `@require`（固定到 `v1.0.2` 标签，由 jsDelivr 提供），安装时脚本管理器会自动拉取：
+1. 打开 [attachment-preview.require.user.js](https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js) 安装或导入 Greasy Fork。入口脚本约 533.1 KB（545,900 字节，约为 Greasy Fork 2,097,152 字符上限的 26%），不会出现“Code过长”导入失败。
+2. 脚本头声明了两条 `@require`（固定到 `v1.0.2` 标签，由 jsDelivr 提供，并附带构建时根据依赖包字节生成的 `#sha256=` SRI 完整性校验值，满足 Greasy Fork 对未收录外部脚本的导入校验），安装时脚本管理器会自动拉取：
    - `dist/vendor/attachment-preview-pdf.js`（约 3.26 MB）：pdf.js、worker 与中文 CMap / 标准字体资源
    - `dist/vendor/attachment-preview-office.js`（约 2.65 MB）：docx-preview、mammoth、SheetJS、JSZip、ppt-codec、@mdgate/ppt、@aiden0z/pptx-renderer 与 ECharts
 3. 代码、PSD、AI、EPS、DXF、DWG、DWF、RAR / 7Z / BZ2 / XZ 等解析器以及设置中心均内置在入口脚本中；PDF / DOCX / XLSX / PPT 等预览由远程依赖包提供。若 jsDelivr 或 GitHub 访问受限，对应预览会提示“远程依赖尚未加载”，可刷新重试或改用完整离线版。
@@ -78,7 +78,7 @@ ScriptCat 首次使用时，需要在扩展详情页开启 **「允许用户脚�
 - `dist/attachment-preview.require.user.js`（轻量 @require 入口）
 - `dist/vendor/attachment-preview-pdf.js` 与 `dist/vendor/attachment-preview-office.js`（轻量版远程依赖包）
 
-在 Tampermonkey / ScriptCat 管理面板中选择「添加新脚本」或「导入脚本」，导入所需版本的入口脚本并保存。轻量版本地测试时请保持 `dist/vendor/` 与入口脚本放在同一仓库目录结构下；正式发布通过 jsDelivr `@require` 加载同标签的远程依赖。
+在 Tampermonkey / ScriptCat 管理面板中选择「添加新脚本」或「导入脚本」，导入所需版本的入口脚本并保存。轻量版本地测试时请保持 `dist/vendor/` 与入口脚本放在同一仓库目录结构下；正式发布通过 jsDelivr `@require` 加载同标签的远程依赖（URL 附带 `#sha256=` SRI 校验值，Greasy Fork 可正常导入，脚本管理器加载时会校验依赖完整性）。
 
 ## 快速开始
 
@@ -448,7 +448,7 @@ npm test             # 单元测试 + 端到端测试
 npm run fixtures     # 重新生成测试样本（Word / Excel / PPT / PDF / 新格式样本）
 ```
 
-- 构建脚本：`scripts/build.mjs`，使用 esbuild 打包为 IIFE，CSS 以文本方式内联（loader `.css: 'text'`），元数据 banner 写入产物头部，版本号取自 `package.json`（当前 `1.0.2`），`__APP_VERSION__` 通过 `define` 注入设置面板。每次 `npm run build` 会依次构建完整离线版、PDF 依赖包、Office 依赖包与轻量 @require 入口，并校验轻量入口长度低于 Greasy Fork 的 2,097,152 字节上限、未意外打入大依赖。
+- 构建脚本：`scripts/build.mjs`，使用 esbuild 打包为 IIFE，CSS 以文本方式内联（loader `.css: 'text'`），元数据 banner 写入产物头部，版本号取自 `package.json`（当前 `1.0.2`），`__APP_VERSION__` 通过 `define` 注入设置面板。每次 `npm run build` 会依次构建完整离线版、PDF 依赖包、Office 依赖包与轻量 @require 入口：根据最终 vendor 字节自动计算 SHA-256 并写入 `@require` 的 `#sha256=` SRI 校验值（Greasy Fork 仅允许带 SRI 哈希的未收录外部脚本），同时校验轻量入口长度低于 Greasy Fork 的 2,097,152 字节上限、未意外打入大依赖。
 - 轻量版实现：`src/require/pdf-vendor.js` 与 `src/require/office-vendor.js` 将依赖挂到共享全局 `__WEB_ATTACHMENT_PREVIEW_DEPS__`；`src/require/shims/` 中的虚模块在轻量入口里替代 `pdfjs-dist`、`docx-preview`、`mammoth`、`xlsx`、`ppt-codec`、`@mdgate/ppt`、`@aiden0z/pptx-renderer` 与 `virtual:pdf-assets`，运行时可延迟读取远程依赖并在缺失时给出明确错误提示。
 - PDF 资源：构建时读取 `node_modules/pdfjs-dist/cmaps` 与 `standard_fonts`，gzip 后 base64 写入虚拟模块 `virtual:pdf-assets`，缓存到 `.cache/pdf-assets-module.js`；完整版内嵌进主脚本，轻量版内嵌进 PDF 依赖包。
 - 测试：`playwright-core` 驱动本机 Edge（路径 `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`），通过 `page.addInitScript` 注入构建后的用户脚本，并用 `tests/harness.html` 与 `tests/fixtures` 中的真实 / 合成样本验证；当前包含 42 项单元测试与 43 项浏览器端到端测试，覆盖打包元数据与轻量 @require 长度/依赖校验、轻量版依赖分包渲染与依赖缺失降级、PDF、Office / WPS / 旧格式、登录态、CSP、移动端、设置面板、误判回归、代码 / PSD / AI / EPS / DWG / DXF / RAR / 7Z / BZ2 / XZ / DWF 及 11 分类 108 格式矩阵全部样本预览。
@@ -553,7 +553,7 @@ dist/
   - 新增总开关、默认弹窗尺寸、PDF 默认视图、点击遮罩关闭、大文件预览上限；新增 `GM_getValue` / `GM_setValue` / `GM_registerMenuCommand` 权限与跨网站配置持久化。
   - 格式体系扩展为 11 大分类 108 种：新增代码 / 配置语法高亮、PSD / PSB、PDF 兼容 AI、EPS 矢量子集渲染、DXF 二维查看器、DWG 内嵌预览图、DWF / DWFx 图纸包目录、ZIP / TAR / GZ / TAR.GZ / TGZ / RAR4 / RAR5 / 7Z 目录索引、BZ2 / XZ 在线解压与 TAR.BZ2 / TAR.XZ 目录预览。
   - 修复正文附近存在附件时普通文章 / 导航链接被误判为附件的问题，增加网页 URL、弱扩展名、品牌名 / 域名同名保护。
-  - 新增轻量 `@require` 版入口脚本 `dist/attachment-preview.require.user.js`（约 0.52 MB，满足 Greasy Fork 2,097,152 字符代码长度限制）：将 pdf.js / PDF 资源与 Office 大依赖拆分为 `dist/vendor/attachment-preview-pdf.js`（约 3.26 MB）和 `attachment-preview-office.js`（约 2.65 MB），通过 jsDelivr `@require` 按 `v1.0.2` 标签加载；完整离线单文件版继续提供。
+  - 新增轻量 `@require` 版入口脚本 `dist/attachment-preview.require.user.js`（约 0.52 MB，满足 Greasy Fork 2,097,152 字符代码长度限制）：将 pdf.js / PDF 资源与 Office 大依赖拆分为 `dist/vendor/attachment-preview-pdf.js`（约 3.26 MB）和 `attachment-preview-office.js`（约 2.65 MB），通过 jsDelivr `@require` 按 `v1.0.2` 标签加载，并为两条 `@require` 自动附带 `#sha256=` SRI 校验值以通过 Greasy Fork 外部脚本校验；完整离线单文件版继续提供。
 - **1.0.1**
   - 修复 ScriptCat 沙箱下 JSZip 因 `setImmediate` 不回调导致非 Excel / PDF 预览卡住的问题。
   - 使用 `@aiden0z/pptx-renderer` 高保真渲染 PPTX；DOCX 改用 `docx-preview` 真实分页。

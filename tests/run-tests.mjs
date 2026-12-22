@@ -1,5 +1,6 @@
 // End-to-end browser tests for the attachment preview userscript (real Edge via playwright-core).
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -441,17 +442,23 @@ await test('metadata is valid for Tampermonkey / ScriptCat and bundle is self-co
   assert.ok(bytes > 1_500_000 && bytes < 7_000_000, `unexpected bundle size ${bytes}`);
 });
 
-await test('@require lightweight build fits the Greasy Fork size limit and pins remote vendor chunks', async () => {
+await test('@require lightweight build fits the Greasy Fork size limit and pins remote vendor chunks with SRI', async () => {
   const code = readFileSync(requireUserscriptPath, 'utf8');
   assert.ok(code.startsWith('// ==UserScript=='), 'lightweight metadata header missing');
   const vendorBase = `https://cdn.jsdelivr.net/gh/MisRivers/WebAttachmentPreview@v1.0.2/dist/vendor`;
+  const pdfVendorBuffer = readFileSync(vendorPdfPath);
+  const officeVendorBuffer = readFileSync(vendorOfficePath);
+  const pdfSha256 = createHash('sha256').update(pdfVendorBuffer).digest('hex');
+  const officeSha256 = createHash('sha256').update(officeVendorBuffer).digest('hex');
+  const pdfRequire = `${vendorBase}/attachment-preview-pdf.js#sha256=${pdfSha256}`;
+  const officeRequire = `${vendorBase}/attachment-preview-office.js#sha256=${officeSha256}`;
   for (const line of [
     '// @name         网页附件弹窗预览（轻量版）',
     '// @version      1.0.2',
     '// @match        *://*/*',
     '// @run-at       document-idle',
-    '// @require      ' + vendorBase + '/attachment-preview-pdf.js',
-    '// @require      ' + vendorBase + '/attachment-preview-office.js',
+    '// @require      ' + pdfRequire,
+    '// @require      ' + officeRequire,
     '// @downloadURL  https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js',
     '// @updateURL    https://raw.githubusercontent.com/MisRivers/WebAttachmentPreview/main/dist/attachment-preview.require.user.js',
     '// @grant        GM_xmlhttpRequest',
@@ -463,6 +470,18 @@ await test('@require lightweight build fits the Greasy Fork size limit and pins 
   ]) {
     assert.ok(code.includes(line), `missing lightweight metadata line: ${line}`);
   }
+  // Greasy Fork rejects @require URLs outside its allowlist unless they carry an SRI hash
+  // (/#(md5|sha1|sha256|sha384|sha512)[=-]/ in ScriptVersionJs#disallowed_requires_used).
+  const requireUrls = code.split('\n')
+    .map((line) => /^\/\/ @require\s+(.+?)\s*$/.exec(line)?.[1])
+    .filter(Boolean);
+  assert.deepEqual(requireUrls, [pdfRequire, officeRequire], 'unexpected @require list');
+  for (const url of requireUrls) {
+    assert.ok(/^https?:\/\/[^#]+#(md5|sha1|sha256|sha384|sha512)[=-][0-9a-f]+$/i.test(url), `Greasy Fork SRI suffix missing or malformed: ${url}`);
+    assert.match(url, /#sha256=[0-9a-f]{64}$/, `expected sha256 hex digest: ${url}`);
+    assert.doesNotThrow(() => new URL(url), `malformed @require URL: ${url}`);
+    assert.ok(!/[\s^"'<>]/.test(url), `@require URL contains invalid URI characters: ${url}`);
+  }
   assert.ok(!/^\/\/ @resource/m.test(code), 'no @resource expected');
   const chars = code.length;
   const bytes = Buffer.byteLength(code);
@@ -470,8 +489,8 @@ await test('@require lightweight build fits the Greasy Fork size limit and pins 
   assert.ok(bytes < 2_097_152, `lightweight script bytes ${bytes} exceed Greasy Fork limit`);
   assert.ok(bytes > 200_000, `unexpectedly tiny lightweight script ${bytes}`);
 
-  const pdfVendor = readFileSync(vendorPdfPath, 'utf8');
-  const officeVendor = readFileSync(vendorOfficePath, 'utf8');
+  const pdfVendor = pdfVendorBuffer.toString('utf8');
+  const officeVendor = officeVendorBuffer.toString('utf8');
   assert.ok(!pdfVendor.startsWith('// ==UserScript=='), 'vendor chunk must not contain userscript metadata');
   assert.ok(!officeVendor.startsWith('// ==UserScript=='), 'vendor chunk must not contain userscript metadata');
   assert.ok(Buffer.byteLength(pdfVendor) > 2_000_000, 'pdf vendor chunk unexpectedly small');
